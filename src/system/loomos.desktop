@@ -1,0 +1,6 @@
+[Desktop Entry]
+Name=LoomOS
+Comment=An almost empty world
+Exec=/opt/loomos/system/loomos-session
+Type=Application
+DesktopNames=LoomOS

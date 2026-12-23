@@ -1,0 +1,12 @@
+{
+  "name": "loomos",
+  "version": "0.3.0",
+  "description": "LoomOS prototype 3: the first ten seconds",
+  "private": true,
+  "main": "app/main.js",
+  "scripts": {
+    "start": "electron . --windowed",
+    "kiosk": "electron ."
+  },
+  "devDependencies": { "electron": "45.8.2" }
+}

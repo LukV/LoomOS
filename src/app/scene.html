@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'">
+<title>LoomOS</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #tune { position: fixed; left: 24px; bottom: 24px; color: #8a8178; font: 14px/1.6 ui-monospace, monospace; white-space: pre; }
+  #name { position: fixed; left: 0; right: 0; bottom: 48px; text-align: center; color: #a3978c; font: 16px system-ui, sans-serif; opacity: 0; transition: opacity .4s; }
+</style>
+</head>
+<body>
+<canvas id="thread"></canvas>
+<div id="name"></div>
+<div id="tune" hidden></div>
+<script src="scene.js"></script>
+</body>
+</html>
