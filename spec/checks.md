@@ -42,7 +42,8 @@ Separate agents judge the transcripts and must quote the line that breaks a rule
 
 ## Machine
 
-- **K16** On a clean Ubuntu 24.04: install, update, uninstall. No other user's files change, and the login screen still offers the rest.
+- **K16** The candidate is one tar file. As a normal user you unpack it, run its install script with sudo, log out, and log in as
+  the user LoomOS. This works on a clean Ubuntu 24.04 and over an installed 0.3.0. Then update and uninstall. No other user's files change, and the login screen still offers the rest.
 - **K17** The stick starts in a virtual machine and reaches her first line, and the machine's own disk is unchanged, byte for byte.
 - **K18** Without graphics and without sound she is reachable in the terminal.
 - **K19** An update that does not start is stepped back from the terminal without internet.
