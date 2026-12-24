@@ -24,7 +24,17 @@ On a Mac:
     npm install && npm start
 
 Enter your OpenAI API key in the window. It stays in memory while the window is open and is never saved.
-Voices you make are remembered by their id, so you only make each one once.
+Voices you make are remembered by their id, with your notes, so you only make each one once. The id is
+what brings a voice back: making one again from the same description may give a different voice.
+
+## Compare
+
+Pick a voice to see the description it was made from. Write what you think of it, and tick **Favourite** to start with
+it next time. **Start from its description** puts the text back in the box, to change one quality and make another.
+**Copy its details** copies the name, id, description, note and model.
+
+The list is one file, `voices.json`, in `~/.config/loomos-listening-test` on Linux and
+`~/Library/Application Support/loomos-listening-test` on a Mac. It never holds your key.
 
 ## Try
 

@@ -1,6 +1,6 @@
 // The listening test: one window, and the only place that talks to OpenAI over HTTP.
 // The API key comes from the window, is used for the request, and is never stored or logged.
-const { app, BrowserWindow, ipcMain, session, systemPreferences } = require('electron');
+const { app, BrowserWindow, clipboard, ipcMain, session, systemPreferences } = require('electron');
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
@@ -13,6 +13,11 @@ const voicesFile = () => path.join(app.getPath('userData'), 'voices.json');
 
 function savedVoices() {
   try { return JSON.parse(fs.readFileSync(voicesFile(), 'utf8')); } catch { return []; }
+}
+
+function saveVoices(voices) {
+  fs.writeFileSync(voicesFile(), JSON.stringify(voices, null, 2));
+  return voices;
 }
 
 async function post(key, route, body) {
@@ -61,9 +66,17 @@ handle('start', () => ({ voices: savedVoices(), description: VOICE, noRush: NO_R
 handle('make-voice', async (key, prompt) => {
   const voices = savedVoices();
   const made = await post(key, '/audio/voices', { type: 'prompt', name: `loom-${voices.length + 1}`, prompt, model: 'auto' });
-  voices.push({ id: made.id, name: made.name, prompt });
-  fs.writeFileSync(voicesFile(), JSON.stringify(voices, null, 2));
-  return voices;
+  return saveVoices([...voices, { id: made.id, name: made.name, prompt }]);
+});
+
+// What you thought of a voice, kept beside it.
+handle('judge', (id, { note, favourite }) => saveVoices(savedVoices().map((v) => (
+  v.id === id ? { ...v, note: String(note), favourite: Boolean(favourite) } : v))));
+
+handle('copy', (id, model) => {
+  const voice = savedVoices().find((v) => v.id === id);
+  clipboard.writeText(JSON.stringify({ ...voice, model }, null, 2));
+  return voice.name;
 });
 
 handle('meet', async (key, choice, sdp) => {

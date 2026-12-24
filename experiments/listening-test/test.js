@@ -6,6 +6,7 @@ const DOLLARS_PER_MINUTE = 0.05;
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('status').textContent = text; };
 let noRush = '';
+let known = [];               // every voice made so far
 let live = null;              // the conversation in progress
 
 async function ask(promise) {
@@ -14,10 +15,36 @@ async function ask(promise) {
   return answer.ok;
 }
 
-function showVoices(voices) {
-  const options = voices.map((v) => new Option(`${v.name}: ${v.prompt.slice(0, 50)}...`, v.id));
+const chosen = () => known.find((v) => v.id === $('voice').value);
+
+function showVoices(voices, select) {
+  known = voices;
+  const options = voices.map((v) => new Option(`${v.favourite ? '\u2605 ' : ''}${v.name}: ${(v.note || v.prompt).slice(0, 50)}`, v.id));
   $('voice').replaceChildren(...options.reverse(), new Option('Marin, ready-made (for comparison)', 'marin'));
+  if (select) $('voice').value = select;
+  showChosen();
 }
+
+function showChosen() {
+  const voice = chosen();
+  $('about').hidden = !voice;
+  if (!voice) return;
+  $('prompt').textContent = voice.prompt;
+  $('note').value = voice.note || '';
+  $('favourite').checked = Boolean(voice.favourite);
+}
+$('voice').onchange = showChosen;
+
+$('note').onchange = $('favourite').onchange = async () => {
+  const { id } = chosen();
+  try {
+    showVoices(await ask(window.loom.judge(id, { note: $('note').value.trim(), favourite: $('favourite').checked })), id);
+  } catch (err) { say(err.message); }
+};
+$('reuse').onclick = () => { $('description').value = chosen().prompt; $('description').focus(); };
+$('copy').onclick = async () => {
+  try { say(`Copied ${await ask(window.loom.copy(chosen().id, $('model').value))}. Your API key is not in it.`); } catch (err) { say(err.message); }
+};
 
 function key() {
   const value = $('key').value.trim();
@@ -182,5 +209,5 @@ $('meet').onclick = async () => {
   noRush = start.noRush;
   $('description').value = start.description;
   $('model').replaceChildren(...start.models.map((m) => new Option(m, m)));
-  showVoices(start.voices);
+  showVoices(start.voices, start.voices.findLast((v) => v.favourite)?.id);
 })().catch((err) => say(err.message));

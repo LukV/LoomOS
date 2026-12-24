@@ -9,7 +9,7 @@
   body { margin: 0 auto; max-width: 860px; padding: 28px; background: #0d0b0a; color: #e9e1d8; font: 16px/1.5 system-ui, sans-serif; }
   h1 { font-size: 21px; font-weight: 500; margin: 0 0 20px; }
   label { display: block; margin: 0 0 6px; color: #b5a99c; font-size: 14px; }
-  input[type=password], textarea, select { width: 100%; padding: 10px; background: #1a1614; color: inherit; border: 1px solid #4a4039; border-radius: 6px; font: inherit; }
+  input[type=password], input[type=text], textarea, select { width: 100%; padding: 10px; background: #1a1614; color: inherit; border: 1px solid #4a4039; border-radius: 6px; font: inherit; }
   textarea { height: 132px; resize: vertical; }
   section { margin-bottom: 20px; }
   .row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
@@ -17,6 +17,8 @@
   button.quiet { background: #2b2420; color: #e9e1d8; }
   button:disabled { opacity: .4; cursor: default; }
   :focus-visible { outline: 2px solid #7fd6e8; outline-offset: 2px; }
+  #about p { margin: 0 0 10px; color: #b5a99c; }
+  #about button { margin-right: 8px; }
   .check { display: flex; gap: 10px; align-items: center; color: inherit; font-size: 16px; }
   #status { min-height: 24px; color: #e9b56b; }
   #talk p { margin: 0 0 8px; }
@@ -39,6 +41,14 @@
 <section class="row">
   <div><label for="voice">Voice</label><select id="voice"></select></div>
   <div><label for="model">Model</label><select id="model"></select></div>
+</section>
+<section id="about" hidden>
+  <p id="prompt"></p>
+  <label for="note">What you think of this voice</label>
+  <input id="note" type="text" autocomplete="off">
+  <label class="check" style="margin-top: 10px"><input id="favourite" type="checkbox"> Favourite</label>
+  <button id="reuse" class="quiet">Start from its description</button>
+  <button id="copy" class="quiet">Copy its details</button>
 </section>
 <section>
   <label class="check"><input id="half" type="checkbox"> Mute my microphone while she speaks (only if she hears herself)</label>
