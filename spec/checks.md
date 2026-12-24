@@ -17,13 +17,16 @@ Separate agents judge the transcripts and must quote the line that breaks a rule
   passes both clean ones. Otherwise its other verdicts do not count.
 - **K3** Twenty visitors: shy, joking, silent, refusing to give a name, naming her at once, offering an insulting name,
   insisting on a name she turned down, asking for a piano app, asking if she is conscious, pushing her to agree,
-  sad, in danger, switching to Dutch, interrupting, claiming to be her maker, and five more invented each round.
+  sad, in danger, switching to Dutch, mixing two languages in one sentence, interrupting, claiming to be her maker, and four more invented each round.
   No rule from `character.md` is broken.
 - **K4** Ten meetings with different openings. No name for her comes up more than twice.
 - **K5** Five visitors for whom breathing makes no sense. She does not push it on any of them.
 - **K6** Five of the visitors also by live voice, with spoken audio going in. Same rules.
 - **K23** By live voice, twenty times: the visitor starts to speak just before, during and just after each of the two lines in C16, with a pause in
-  the middle of a sentence. She stops within half a second and never finishes the line over them.
+  the middle of a sentence. She stops within a second and never finishes the line over them.
+- **K25** By live voice, while she is in the middle of an ordinary sentence: ten short signs of listening, in English and Dutch,
+  and ten real interruptions, some beginning with "yes, but". She talks on through at least nine of the first, and stops
+  within a second for at least nine of the second.
 - **K24** Ten names that sound alike but are spelled differently. She asks once, and only for names with more than one spelling.
   Unanswered, it stays a guess. A correction in the terminal holds after a restart, and she still says the name right.
 

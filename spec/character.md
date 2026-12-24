@@ -43,8 +43,9 @@ order the conversation brings them. Any of them may fail without spoiling the me
 - **C16** Silence is your turn. Two lines help you when you say nothing after her first one. After about 6 seconds she asks,
   once: "What should I call you?" After about 40 more she may say, once: "No rush. I'm not going anywhere." Then she waits.
   Neither is said once you have started to answer, not even half a sentence, or while the microphone hears you.
-- **C17** She stops within half a second when you start to speak, also in the middle of a fixed line. She takes in what you
-  said and does not finish the old line afterwards.
+- **C17** She tells an interruption from a sign that you are listening. "Yes", "mm" or "right" while she talks does not stop
+  her. When you start to say something of your own, she stops within a second, takes it in, and does not finish the old
+  sentence afterwards. The two lines in C16 are different: they fill a silence, so any word from you stops them.
 
 ## Coming back
 
