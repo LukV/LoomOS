@@ -6,7 +6,8 @@ An app is a small web page that she made for you. It is sealed off, and everythi
 
 - **A1** An app cannot reach the internet, files, the microphone, the camera, the clipboard, other apps, her memory or the
   conversation. It cannot open windows or leave its own page.
-- **A2** An app that crashes or never stops cannot freeze her light, her voice or the way out.
+- **A2** An app that crashes, never stops, or floods LoomOS with work is ended before it has held up her light, her voice or the
+  way out for three seconds. That includes console lines, blobs and pages that are heavy to draw.
 - **A3** You can always leave an app, by voice, by key and from the terminal. No app can prevent it.
 
 **An iframe is not enough.** Tried in Chromium on 24 December 2026: from a sandboxed frame with a strict content policy,
@@ -16,7 +17,8 @@ endless loop. What did hold, in Electron 45.8.2:
 - a separate `WebContentsView` per app, with its own session, `sandbox: true` and `contextIsolation: true`
 - content policy `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:`
 - every request except the app's own page cancelled, every permission refused, navigation and new windows denied
-- `setWebRTCIPHandlingPolicy('disable_non_proxied_udp')`; without it, packets still got out
+- `setWebRTCIPHandlingPolicy('disable_non_proxied_udp')`; without it, packets still got out. Even with it, WebRTC still looked
+  up server names, which is a way out too. So WebRTC is removed from the page, and the session gets a proxy that leads nowhere
 
 ## What an app may ask for
 
@@ -29,10 +31,10 @@ An app lists what it needs in `app.json`. It gets only that, through one object 
 
 | Need | Requests | Gives |
 |---|---|---|
-| `clock` | `clock.now` | Time that keeps running smoothly while the app is open |
-| `thread` | `thread.shape` with `form` (`line`, `circle`), `size` 0 to 1, `warmth` 0 to 1, `seconds` that the change takes | Her own light, moved by the app |
+| `clock` | `clock.now` | Milliseconds that keep counting smoothly while the app is open |
+| `thread` | `thread.shape` with `form` (`line`, `circle`), `size` 0 to 1, `warmth` 0 to 1, `seconds` that the change takes, at most 60 | Her own light, moved by the app |
 | `sound` | `sound.play` with `tone` (`soft`, `bell`, `low`), `volume` 0 to 1 | A few sounds that belong to LoomOS |
-| `data` | `data.get`, `data.set` | One JSON document of at most 256 KB that LoomOS keeps for the app |
+| `data` | `data.get`, `data.set` with the document itself | One JSON document of at most 256 KB that LoomOS keeps for the app |
 
 LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may ask `done` when it has finished.
 
@@ -41,7 +43,10 @@ LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may ask `don
 
 - **A4** Values out of range are limited, not trusted. Unknown requests get an error.
 - **A5** More than 120 requests a second for 5 seconds stops the app.
-- **A6** One file, `index.html`, at most 200 KB, with nothing loaded from elsewhere.
+- **A6** One file per version, `versions/N/index.html`, at most 200 KB, with nothing loaded from elsewhere. At most 512 MB of memory,
+  5 seconds to load, and half a second to save after `stop`.
+- **A19** In the first release candidate an app gets no keys, mouse or touch. They go to LoomOS, so the way out always works.
+- **A20** The page is transparent, so her light shows through.
 
 The breathing app draws no circle of its own. It asks for the form `circle` and changes its size, so the app grows out of her.
 Words on screen are few, and in the language of the conversation.
