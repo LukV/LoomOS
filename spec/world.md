@@ -20,7 +20,9 @@ LoomOS can be replaced. Her world cannot. It is one folder with everything that 
 
 `names.json`. A name that is not settled is `null`. `say` is how it sounded, because spelling does not tell her that.
 
-    { "you": { "name": "Sam", "say": "sam" }, "her": { "name": null, "say": null } }
+    { "you": { "name": "Sara", "say": "SAH-ra", "spelling": "guess" }, "her": { "name": null, "say": null, "spelling": null } }
+
+`spelling` is `guess` until you typed or confirmed it, then `sure`. A `sure` spelling is never changed by what she hears.
 
 `apps/breathing/app.json`
 
