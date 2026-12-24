@@ -20,23 +20,31 @@ endless loop. What did hold, in Electron 45.8.2:
 
 ## What an app may ask for
 
-An app lists what it needs in `app.json`. It gets only that, through one message channel.
-Each request is `{ "id": 1, "do": "thread.shape", "with": { } }` and gets `{ "id": 1, "ok": … }` or `{ "id": 1, "error": "…" }`.
+An app lists what it needs in `app.json`. It gets only that, through one object that is there before its own code runs:
+
+    const answer = await loom.ask('thread.shape', { form: 'circle', size: 0.7, warmth: 0.6, seconds: 4 });
+    loom.on('pause', () => { });
+
+`ask` gives the answer, or fails with an error that says why.
 
 | Need | Requests | Gives |
 |---|---|---|
 | `clock` | `clock.now` | Time that keeps running smoothly while the app is open |
-| `thread` | `thread.shape` with `form` (`line`, `circle`), `size` 0 to 1, `warmth` 0 to 1, `seconds` | Her own light, moved by the app |
+| `thread` | `thread.shape` with `form` (`line`, `circle`), `size` 0 to 1, `warmth` 0 to 1, `seconds` that the change takes | Her own light, moved by the app |
 | `sound` | `sound.play` with `tone` (`soft`, `bell`, `low`), `volume` 0 to 1 | A few sounds that belong to LoomOS |
 | `data` | `data.get`, `data.set` | One JSON document of at most 256 KB that LoomOS keeps for the app |
 
-LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may tell LoomOS `done`.
+LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may ask `done` when it has finished.
+
+- **A18** On `pause` LoomOS itself freezes the light and silences sound. On `stop` it takes the light back. It does not wait for
+  the app, so a change that was still under way ends too.
 
 - **A4** Values out of range are limited, not trusted. Unknown requests get an error.
 - **A5** More than 120 requests a second for 5 seconds stops the app.
 - **A6** One file, `index.html`, at most 200 KB, with nothing loaded from elsewhere.
 
-The breathing app draws no circle of its own. It shapes her thread, so the app grows out of her.
+The breathing app draws no circle of its own. It asks for the form `circle` and changes its size, so the app grows out of her.
+Words on screen are few, and in the language of the conversation.
 
 ## Made in the moment
 
