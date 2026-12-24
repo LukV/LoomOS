@@ -72,7 +72,7 @@ function write(who, event) {
   if (!line || live.last !== who || now - line.at > 2500) {
     line = { box: document.createElement('p') };
     line.box.className = who;
-    line.box.textContent = who === 'her' ? 'She: ' : 'You: ';
+    line.box.append(who === 'her' ? 'She: ' : 'You: ');
     $('talk').append(line.box);
     live.lines[who] = line;
   }
@@ -81,7 +81,10 @@ function write(who, event) {
   live.last = who;
   live.heardAt = now;
   if (who === 'her') live.spoken.push([event.start_ms, event.end_ms]);
-  else if (live.spoken.some(([from, to]) => event.start_ms < to && event.end_ms > from)) line.box.classList.add('overlap');
+  else if (live.spoken.some(([from, to]) => event.start_ms < to && event.end_ms > from)) {
+    line.box.classList.add('overlap');
+    line.box.firstChild.data = 'You (while she was speaking): ';   // real text, so it survives copying
+  }
   line.box.scrollIntoView({ block: 'end' });
 }
 
