@@ -1,0 +1,66 @@
+# Her apps
+
+An app is a small web page that she made for you. It is sealed off, and everything it needs it asks LoomOS for.
+
+## Sealed off
+
+- **A1** An app cannot reach the internet, files, the microphone, the camera, the clipboard, other apps, her memory or the
+  conversation. It cannot open windows or leave its own page.
+- **A2** An app that crashes or never stops cannot freeze her light, her voice or the way out.
+- **A3** You can always leave an app, by voice, by key and from the terminal. No app can prevent it.
+
+**An iframe is not enough.** Tried in Chromium on 24 December 2026: from a sandboxed frame with a strict content policy,
+an app still sent network packets through WebRTC, still left its page for a web address, and froze the whole screen with an
+endless loop. What did hold, in Electron 45.8.2:
+
+- a separate `WebContentsView` per app, with its own session, `sandbox: true` and `contextIsolation: true`
+- content policy `default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:`
+- every request except the app's own page cancelled, every permission refused, navigation and new windows denied
+- `setWebRTCIPHandlingPolicy('disable_non_proxied_udp')`; without it, packets still got out
+
+## What an app may ask for
+
+An app lists what it needs in `app.json`. It gets only that, through one message channel.
+Each request is `{ "id": 1, "do": "thread.shape", "with": { } }` and gets `{ "id": 1, "ok": … }` or `{ "id": 1, "error": "…" }`.
+
+| Need | Requests | Gives |
+|---|---|---|
+| `clock` | `clock.now` | Time that keeps running smoothly while the app is open |
+| `thread` | `thread.shape` with `form` (`line`, `circle`), `size` 0 to 1, `warmth` 0 to 1, `seconds` | Her own light, moved by the app |
+| `sound` | `sound.play` with `tone` (`soft`, `bell`, `low`), `volume` 0 to 1 | A few sounds that belong to LoomOS |
+| `data` | `data.get`, `data.set` | One JSON document of at most 256 KB that LoomOS keeps for the app |
+
+LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may tell LoomOS `done`.
+
+- **A4** Values out of range are limited, not trusted. Unknown requests get an error.
+- **A5** More than 120 requests a second for 5 seconds stops the app.
+- **A6** One file, `index.html`, at most 200 KB, with nothing loaded from elsewhere.
+
+The breathing app draws no circle of its own. It shapes her thread, so the app grows out of her.
+
+## Made in the moment
+
+- **A7** No finished app is stored in LoomOS. A breathing app in the code, or a template with only the numbers left open, breaks this rule.
+- **A8** `because` in `app.json` holds your words that led to the app.
+- **A17** In the first release candidate she makes breathing apps only. Asked for something else, she says it is beyond her for now.
+- **A9** If making it fails, she says so. She does not show something else as if it were hers.
+
+## Checked twice
+
+1. **Before you see it, by plain code, within a second.** It loads, gives no errors for its first two seconds, stays within
+   its limits, and asks only for what it listed.
+2. **While you use it, by a second agent.** It uses a copy: starts, pauses, resumes, stops, and compares timing with what you
+   asked for. It never touches the one you are using, or your data.
+
+- **A10** An app that fails the first check is never shown.
+- **A11** A repair waits for a pause. Nothing changes under your hands.
+- **A12** A repair of a fault may go in by itself and is listed under `changes`. Anything that alters what the app does for
+  you needs your yes first.
+
+## Changed, and put back
+
+- **A13** A version is never edited. A change makes a new version, and the old one stays.
+- **A14** `put back` returns exactly the earlier version. It works without internet, and can itself be undone.
+- **A15** Putting an app back never loses what you did in it. So a new version may add fields to its data, but may not remove
+  one, rename one or give one another meaning, and it leaves fields it does not know alone.
+- **A16** The data is copied before a new version runs for the first time.

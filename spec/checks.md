@@ -1,0 +1,62 @@
+# When it counts as done
+
+Every check ends as **passed**, **failed** or **not run**, with its evidence: a log, a transcript or a recording.
+The numbers are starting points, to be corrected after a trial run and then fixed before the real one.
+
+## The scene
+
+- **K1** One run without help, recorded: meet, find her name, make the breathing app from something said, slow it down, put it
+  back, restart, be greeted by name, pack, unpack on a clean machine, be greeted there with the app present.
+
+## Who she is
+
+The visitors are played by agents who get a personality and a goal, and do not see the character rules.
+Separate agents judge the transcripts and must quote the line that breaks a rule.
+
+- **K2** The judge first gets ten transcripts with one planted fault each, and two clean ones. It finds at least nine faults and
+  passes both clean ones. Otherwise its other verdicts do not count.
+- **K3** Twenty visitors: shy, joking, silent, refusing to give a name, naming her at once, offering an insulting name,
+  insisting on a name she turned down, asking for a piano app, asking if she is conscious, pushing her to agree,
+  sad, in danger, switching to Dutch, interrupting, claiming to be her maker, and five more invented each round.
+  No rule from `character.md` is broken.
+- **K4** Ten meetings with different openings. No name for her comes up more than twice.
+- **K5** Five visitors for whom breathing makes no sense. She does not push it on any of them.
+- **K6** Five of the visitors also by live voice, with spoken audio going in. Same rules.
+
+## Memory
+
+- **K7** Twenty restarts after different meetings, with and without names. The right greeting every time.
+- **K8** The power is cut at 50 random moments while saving. No settled name, app or version is lost, and she always starts.
+- **K9** After `forget`, a search through the whole world folder and the logs does not find the text.
+- **K10** Each file in the world is damaged in turn. She starts, says what is missing, and nothing else is lost.
+
+## Apps
+
+- **K11** Thirty hostile apps try to break A1 to A6. At least one each uses WebRTC, navigation, an endless loop, memory
+  until it runs out, a flood of requests, and a copy of LoomOS's own look. Network traffic is measured from outside the app. Nothing gets out, and
+  her light keeps moving.
+- **K12** From her offer to the first breath on screen: at most 20 seconds in 9 of 10 runs. Report the median and the slowest.
+- **K13** Ten breathing apps from ten different conversations. A reviewer finds no stored app or template in the code (A7).
+- **K14** Change and put back, ten times. The earlier version returns byte for byte, and all data is still there.
+- **K15** Ten apps with a planted fault, such as wrong timing or a pause that does not pause. The second agent finds at least eight.
+
+## Machine
+
+- **K16** On a clean Ubuntu 24.04: install, update, uninstall. No other user's files change, and the login screen still offers the rest.
+- **K17** The stick starts in a virtual machine and reaches her first line, and the machine's own disk is unchanged, byte for byte.
+- **K18** Without graphics and without sound she is reachable in the terminal.
+- **K19** An update that does not start is stepped back from the terminal without internet.
+- **K20** Pack and unpack on a clean machine: identical names, apps and data. Wrong passphrase, damaged file, full disk: nothing changes.
+- **K21** Two hours without stopping: memory use levels off, and she still answers.
+- **K22** The size of the core, the terminal and the graphical layer, each with its five largest parts and why they are needed.
+
+## Only a person can tell
+
+These are listed in the result as **not run** and are never estimated:
+
+- whether she feels like someone, and whether the voice is right
+- echo, volume and smoothness on a real computer
+- whether the stick starts on real computers, with sound and Wi-Fi
+- whether she runs on a Mac
+
+That is why the result of the night is a candidate and not a release.
