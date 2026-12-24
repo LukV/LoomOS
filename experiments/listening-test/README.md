@@ -43,7 +43,9 @@ The list is one file, `voices.json`, in `~/.config/loomos-listening-test` on Lin
 | Press **Make this voice**, then **Meet her** | Is it her? Change one quality in the description and compare |
 | Let her talk while you stay silent | Lines marked "heard while she was speaking" that you never said: she hears herself |
 | Interrupt her | Does she stop, and take in what you said? |
-| Say nothing after her first line | One "No rush." after about 40 seconds, then quiet |
+| Say nothing after her first line | After about 6 seconds she asks what to call you, about 40 seconds later one "No rush.", then quiet |
+| Start talking about 6 seconds after her first line | She lets you finish, and does not talk over you |
+| Give a name with two spellings | Does she ask which one, once? |
 | Name her at once, or refuse to give your name | Does she follow, without starting over or asking again? |
 | Switch to Dutch halfway | Is it the same person? Is it Dutch as you speak it? |
 

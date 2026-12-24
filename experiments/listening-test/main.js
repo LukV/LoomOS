@@ -4,7 +4,7 @@ const { app, BrowserWindow, clipboard, ipcMain, session, systemPreferences } = r
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { VOICE, OPENING, NO_RUSH, CHARACTER } = require('./character.js');
+const { VOICE, OPENING, FIRST_QUESTION, NO_RUSH, CHARACTER } = require('./character.js');
 
 const API = 'https://api.openai.com/v1';
 const PAGE = pathToFileURL(path.join(__dirname, 'index.html')).href;
@@ -61,7 +61,7 @@ function handle(name, work) {
   });
 }
 
-handle('start', () => ({ voices: savedVoices(), description: VOICE, noRush: NO_RUSH, models: MODELS }));
+handle('start', () => ({ voices: savedVoices(), description: VOICE, firstQuestion: FIRST_QUESTION, noRush: NO_RUSH, models: MODELS }));
 
 handle('make-voice', async (key, prompt) => {
   const voices = savedVoices();

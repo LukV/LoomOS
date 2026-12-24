@@ -1,11 +1,12 @@
 'use strict';
 const LONGEST = 10 * 60;      // seconds: a forgotten session must not keep costing money
-const NO_RUSH_AFTER = 40;     // seconds of silence before she says her one line
+const ASK_AFTER = 6;          // seconds of silence after her opening before she asks her first question
+const NO_RUSH_AFTER = 40;     // seconds of silence after that before she says her one last line
 const DOLLARS_PER_MINUTE = 0.05;
 
 const $ = (id) => document.getElementById(id);
 const say = (text) => { $('status').textContent = text; };
-let noRush = '';
+let lines = [];               // what she says into a silence, in order: [seconds, words]
 let known = [];               // every voice made so far
 let live = null;              // the conversation in progress
 
@@ -103,16 +104,25 @@ function receive(event) {
   }
 }
 
-// Loudness of her voice, only used to mute the microphone while she speaks.
-function hearHer(stream) {
-  live.audio = new AudioContext();
+// How loud a sound is at this moment.
+function loudness(stream) {
   const analyser = live.audio.createAnalyser();
   live.audio.createMediaStreamSource(stream).connect(analyser);
   const samples = new Float32Array(analyser.fftSize);
-  live.listening = setInterval(() => {
+  return () => {
     analyser.getFloatTimeDomainData(samples);
-    const loud = Math.sqrt(samples.reduce((sum, s) => sum + s * s, 0) / samples.length) > 0.01;
-    if (loud) live.loudAt = performance.now();
+    return Math.sqrt(samples.reduce((sum, s) => sum + s * s, 0) / samples.length);
+  };
+}
+
+// Who is making a sound now. The words arrive later, too late to know that someone has started talking.
+function hearBoth(stream) {
+  live.audio = new AudioContext();
+  const her = loudness(stream);
+  const you = loudness(live.mic);
+  live.listening = setInterval(() => {
+    if (you() > 0.02) live.heardAt = performance.now();
+    if (her() > 0.01) live.loudAt = performance.now();
     const speaking = performance.now() - live.loudAt < 400;
     if (speaking) live.heardAt = performance.now();
     live.mic.getAudioTracks()[0].enabled = !($('half').checked && speaking);
@@ -127,9 +137,11 @@ function tick() {
   const clock = `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
   const problem = live.problem ? `  Problem: ${live.problem}` : '';
   say(`${clock}, about $${cost}.  Echo cancellation: ${live.echo}.${problem}`);
-  if (!live.userSpoke && !live.rushed && now - live.heardAt > NO_RUSH_AFTER * 1000) {
-    live.rushed = true;
-    send({ type: 'session.instructions.append', delegation_id: null, content: `Say exactly, once, and then stay silent: "${noRush}"` });
+  const next = lines[live.said];
+  if (!live.userSpoke && next && now - live.heardAt > next[0] * 1000) {
+    live.said += 1;
+    live.heardAt = now;
+    send({ type: 'session.instructions.append', delegation_id: null, content: `Say exactly, once, and then stay silent: "${next[1]}"` });
   }
   if (seconds > LONGEST) end();
 }
@@ -162,7 +174,7 @@ $('meet').onclick = async () => {
     $('meet').disabled = true; $('end').disabled = false;
     $('talk').replaceChildren();
     say('Connecting...');
-    mine = live = { lines: {}, spoken: [], loudAt: -1e9 };
+    mine = live = { lines: {}, spoken: [], loudAt: -1e9, said: 0 };
     const stopped = () => live !== mine;
 
     // The same microphone settings as LoomOS itself, so echo behaves the same here.
@@ -177,7 +189,7 @@ $('meet').onclick = async () => {
     peer.ontrack = ({ track }) => {
       const stream = new MediaStream([track]);
       $('her').srcObject = stream;
-      hearHer(stream);
+      hearBoth(stream);
     };
     peer.onconnectionstatechange = () => {
       if (peer.connectionState === 'failed') finish('The connection was lost.');
@@ -206,7 +218,7 @@ $('meet').onclick = async () => {
 
 (async () => {
   const start = await ask(window.loom.start());
-  noRush = start.noRush;
+  lines = [[ASK_AFTER, start.firstQuestion], [NO_RUSH_AFTER, start.noRush]];
   $('description').value = start.description;
   $('model').replaceChildren(...start.models.map((m) => new Option(m, m)));
   showVoices(start.voices, start.voices.findLast((v) => v.favourite)?.id);
