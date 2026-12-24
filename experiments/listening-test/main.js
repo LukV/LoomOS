@@ -41,7 +41,8 @@ function sessionFor({ model, voice }) {
       type: 'message', role: 'developer',
       content: [{ type: 'input_text', text: `Speak first. Say exactly: "${OPENING}" Then stop and listen.` }],
     }],
-    delegation: { type: 'client', acknowledgement_delay_ms: 10_000 },
+    // 800 ms is the most OpenAI accepts. The window answers a delegation at once, which cancels the spoken "one moment".
+    delegation: { type: 'client', acknowledgement_delay_ms: 800 },
     ...(model === 'gpt-live-1.2' && { speech_eagerness: 'low' }),
     store: false,
   };
