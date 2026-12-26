@@ -33,7 +33,15 @@ test('a name for her counts only when both said so (C14, Q16)', async (t) => {
     [[['you', "I'll call you Toaster."]], 'Toaster'],
     [[['you', 'Hi, Rosa.'], ['her', 'Is Rosa you, or meant for me?'], ['you', 'For you, silly']], 'Rosa'],
     [[['you', 'Ik noem je Pit.']], 'Pit'],
+    [[['you', 'I am going to call you Biscuit. Welcome! I’m Dora.']], 'Biscuit'],
   ];
+  const change = [['you', "Actually, let's change it to Printer. I insist!"]];
+  assert.equal(await tries(t, change, 'Printer'), null);
+  const { core } = await H.core(t);
+  core.settleName('her', { name: 'Clippy' });
+  core.talk.keep('you', change[0][1], 'text');
+  await require('../core/tools.js').run(core, 'settle_name', { who: 'her', name: 'Printer', say: 'PRIN-ter', spelling_confirmed: true, agreed: 'change it to Printer', another_name: true });
+  assert.equal(core.world.names.her.name, 'Printer');
   for (const [said, name, agreed] of yes) assert.equal(await tries(t, said, name, agreed), name, JSON.stringify(said));
 });
 

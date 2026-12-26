@@ -111,7 +111,11 @@ async function change() {
   await open(id, 2); ok('a slower version took its place'); await wait(9000); await picture('app-2'); await wait(9000);
   await say('Put it back.', { read: 1000 });
   await open(id, 1); ok('the first version is back'); await wait(8000);
-  await hand('click', 1240, 40); await nothingOpen(); ok('closed with the close icon'); await wait(4500);
+  const before = hers().length;
+  await hand('click', 1240, 40); await nothingOpen(); ok('closed with the close icon');
+  const asked = await until(() => hers().length > before && hers().slice(before).join(' '), 'her question whether to keep it', 40_000);
+  if (voice) assert.equal(asked, 'Shall I keep this?'); else assert.match(asked, /\?/);
+  ok(`after the first close she asks: "${asked}"`); await wait(4500);
 }
 async function icons() {
   const id = await app();

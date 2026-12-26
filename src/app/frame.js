@@ -175,7 +175,7 @@ function lightWatch(window, isCopy) {
     since = performance.now();
     window.webContents.executeJavaScriptInIsolatedWorld(990, [{ code: twoFrames }]).then(() => {
       const took = performance.now() - since;
-      if (!limit && took < LIMITS.slowFrame) limit = Math.max(LIMITS.slowFrame, took * 4); // a heavy look on a slow computer is not the app's doing
+      if (!limit && took < LIMITS.slowFrame) limit = Math.min(2.5 * LIMITS.slowFrame, Math.max(LIMITS.slowFrame, took * 4)); // a heavy look on a slow computer is not the app's doing, but A2 holds there too
       if (took < limit) slow = 0;
       since = 0;
     }, () => { since = 0; });

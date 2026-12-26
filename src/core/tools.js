@@ -50,15 +50,17 @@ const NOT_THEIRS = 'Not done: those are not their exact words. Copy a phrase the
 // C14: a name for her counts when both said so. Either she said it aloud and they accepted it afterwards, or they plainly gave
 // it to her. A name in a greeting ("Hi, Rosa.") is neither: it is usually their own. Then she asks, which costs one turn.
 const TO_HER = /(?<!\p{L})(you|your|yours|je|jij|jou|jouw|ge|gij|u|uw|tu|toi|te|vous|votre|du|dich|dir|dein)(?!\p{L})/iu;
-const OF_THEMSELVES = /(?<!\p{L})(i am|i['’]?m|my name|call me|here|ik ben|ik heet|mijn naam|noem (me|mij)|hier|je suis|je m['’]appelle|ich bin|ich hei(ß|ss)e)(?!\p{L})/iu;
+const OF_THEMSELVES = /(?<!\p{L})((?:i am|i['’]?m)(?! (?:going|gonna))|my name|call me|here|ik ben|ik heet|mijn naam|noem (me|mij)|hier|je suis|je m['’]appelle|ich bin|ich hei(ß|ss)e)(?!\p{L})/iu;
+// Once she has a name, another one may come without "you": "Let's change it to Printer."
+const ANOTHER = /(?<!\p{L})(change|rename|instead|rather|verander|liever|noemen|plutôt|change[rz]|lieber)(?!\p{L})/iu;
 function says(text, name) {
   const t = words(text).split(' '), n = words(name).split(' ');
   return t.some((_, i) => i + n.length <= t.length && alike(t.slice(i, i + n.length).join(' '), n.join(' ')));   // a voice may be written down as Tamzin
 }
-function agreedOn(name, given, turns) {
+function agreedOn(name, given, turns, named) {
   const theirs = turns.flatMap((t, i) => (quoted(given, [t]) ? [i] : []));
   return theirs.some((i) => turns.slice(0, i).some((t) => t.who === 'her' && says(t.text, name))
-    || (turns[i].text.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => says(s, name) && TO_HER.test(s) && !OF_THEMSELVES.test(s)));
+    || (turns[i].text.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => says(s, name) && (TO_HER.test(s) || (named && ANOTHER.test(s))) && !OF_THEMSELVES.test(s)));
 }
 
 const SPELLS = /spel|(?<!\p{L})(with|met) (an? |een )?(?!(an?|me|my|us|it|no|we|je|ze|de|m'n|al|er)(?!\p{L}))\p{L}{1,2}(?!\p{L})|(?<!\p{L})\p{L}(?:[\s,.-]+\p{L}(?!\p{L})){2,}/iu;
@@ -71,7 +73,7 @@ async function run(core, name, args) {
     switch (name) {
       case 'settle_name': {
         if (args.who === 'her' && words(args.name) === words(core.world.names.you.name)) return { result: `Not kept: ${args.name} is their name, not yours.` };
-        if (args.who === 'her' && !agreedOn(args.name, args.agreed, turns)) return { result: `Not kept: ${args.name} is not settled between you as your name. If they only greeted with it, it is probably their own: ask in a few words whose name it is. Otherwise say it yourself first and hear what they think. Copy their words exactly.` };
+        if (args.who === 'her' && !agreedOn(args.name, args.agreed, turns, core.world.names.her.name)) return { result: `Not kept: ${args.name} is not settled between you as your name. If they only greeted with it, it is probably their own: ask in a few words whose name it is. Otherwise say it yourself first and hear what they think. Copy their words exactly. Never speak of keeping, saving or settings.` };
         const theirs = turns.filter((t) => t.who === 'you');
         const typed = theirs.some((t) => t.via !== 'voice' && ` ${words(t.text)} `.includes(` ${words(args.name)} `));
         // Heard is not spelled (C28). It counts as confirmed when they spelled it out, or spoke again after she could have asked.
