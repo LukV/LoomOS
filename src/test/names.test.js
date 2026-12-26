@@ -36,3 +36,19 @@ test('a name for her counts only when both said so (C14, Q16)', async (t) => {
   ];
   for (const [said, name, agreed] of yes) assert.equal(await tries(t, said, name, agreed), name, JSON.stringify(said));
 });
+
+test('what was heard is not a confirmed spelling, whatever the model says (C28, K24)', async (t) => {
+  const settle = async (said) => {
+    const { core } = await H.core(t);
+    for (const [who, text] of said) core.talk.keep(who, text, 'voice');
+    await require('../core/tools.js').run(core, 'settle_name', { who: 'you', name: 'Sophie', say: 'SO-fee', spelling_confirmed: true, agreed: '', another_name: false });
+    return core;
+  };
+  const core = await settle([['you', "Hi, I'm Sophie."]]);
+  assert.equal(core.world.names.you.spelling, 'guess');
+  assert.equal((await settle([['you', "Hi, I'm Sophie, S-O-P-H-I-E."]])).world.names.you.spelling, 'sure');
+  assert.equal((await settle([['you', "I'm Sophie with ph."]])).world.names.you.spelling, 'sure');
+  assert.equal((await settle([['you', "Hi, I'm Sophie."], ['her', 'With ph, or with an f?'], ['you', 'The first']])).world.names.you.spelling, 'sure');
+  core.settleName('you', { name: 'Sofie', typed: true, another: true });      // corrected in the terminal: said as before
+  assert.deepEqual(core.world.names.you, { name: 'Sofie', say: 'SO-fee', spelling: 'sure' });
+});

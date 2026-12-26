@@ -36,7 +36,7 @@ From the AI service: `no-key`, `bad-key`, `unreachable`, `busy`, `refused`.
 | `say` | `turn`, `text`, `kind` | She says this. `kind`: `opening`, `silence` (a line of C16), `reply`, `stored` (a line kept on the computer) |
 | `turn` | `turn`, `who`: `you` or `her`, `text`, `via`, `cut` | Something was said elsewhere: by the person, or by the live voice itself. `cut` is true when she was interrupted |
 | `hush` | | They started to answer. Whoever is saying a `silence` line stops at once |
-| `thinking` | `on` | She is working on an answer |
+| `thinking` | `on` | She is working on an answer. When it ends without a `say`, the screen was the answer: an app or the icons came or went, and she keeps quiet |
 | `trouble` | `code`, `text` | She cannot hear or answer. `text` is her stored line, or `null` if she said it already. The core keeps trying |
 | `back` | | It works again. Something said meanwhile is answered now |
 | `left` | | The conversation is over |
@@ -74,7 +74,7 @@ The key never leaves the core, so the core opens the session and the client brin
 | Event | With | Means |
 |---|---|---|
 | `voice` | `live` | The microphone goes to OpenAI, or no longer |
-| `voice.note` | `how`, `text` | Only while the voice is on. `say`: something happened that she should mention now, such as an app that is ready. `know`: context, not to be said |
+| `voice.note` | `how`, `text` | Only while the voice is on. `say`: something happened that she should mention now, such as an app that did not work out. `know`: context, not to be said |
 | `voice.changed` | `set` | The voice in the world changed. Use it from the next session |
 
 While the voice is on, `say` events of kind `silence` must be spoken by the voice, followed by `spoken`. Do not report them with `voice.said`: they are turns already.
@@ -90,7 +90,7 @@ The core decides which app is open, the frame draws it. One client with `can: ["
 | `apps` | | Gives `icons` without showing them |
 | `icons` | `show`: `false` puts them away | Shows them on the screen |
 | `app.open` | `app`: an id, `us`, or `plus` for the plus | Opens it, closing the one that is open. `plus` starts a conversation (A28) |
-| `app.close` | `why`: `asked` or `done` | Closes it. Use it for the close icon, the key, and `done` from the app |
+| `app.close` | `why`: `asked` or `done` | Closes it. After the first time for a new app she asks whether to keep it. Use it for the close icon, the key, and `done` from the app |
 | `app.pause`, `app.resume` | | |
 | `app.failed` | `app` | The frame ended it: crashed, too slow, too many requests. She says so |
 | `app.page` | `app`, `version` (without it: the current one) | `html`. Hand it to the sealed page, never to a page of LoomOS |

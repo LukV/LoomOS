@@ -145,11 +145,14 @@ const EVENTS = {
   say({ turn, text, kind }) {
     if (live.on && (kind === 'opening' || kind === 'silence')) return live.exchange.say({ turn, text, kind });
     if (kind === 'reply' && live.on && !askedFrom) return;      // typed in the terminal, answered there
-    if (kind === 'reply') askedFrom = null;
+    askedFrom = null;
     Words.show(text);
   },
   hush() { live.exchange?.hush(); },
-  thinking({ on }) { light.gathering = on && !live.on; },
+  thinking({ on }) {
+    light.gathering = on && !live.on;
+    if (!on && askedFrom && !trouble) { askedFrom = null; Words.hide(); }      // she let the screen answer
+  },
   trouble({ code, text }) {
     trouble = code;
     if (live.on) live.stop();

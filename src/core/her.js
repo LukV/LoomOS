@@ -16,10 +16,11 @@ const REPLY = {
   type: 'object', additionalProperties: false, required: ['danger', 'say'],
   properties: {
     danger: { type: 'boolean', description: 'They may be in danger or thinking of harming themselves' },
-    say: { type: 'string', description: 'Only what you say. At most 25 words, unless danger is true.' },
+    say: { type: 'string', description: 'Only what you say. At most 25 words, unless danger is true. Empty when they can see it for themselves.' },
   },
 };
 
+const MURMUR = /^[\s\p{P}]*(m+|h+m+)?[\s\p{P}]*$/iu;       // a sign that they listen, or that they are thinking
 const count = (s) => (s.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) || []).length;
 const questions = (s) => (s.match(/\?+/g) || []).length;
 
@@ -170,7 +171,12 @@ class Talk {
     if (opening) this.tellMissing();
     return turn;
   }
-  // Something happened that she should mention, such as an app that is ready.
+  // Something happened that they see for themselves, such as an app that opened. She knows it and says nothing.
+  happened(text) {
+    this.note(text);
+    if (this.core.voiceLive()) this.core.emit('voice.note', { how: 'know', text: `${text} They see it. Say nothing about it.` });
+  }
+  // Something happened that she should mention, such as an app that did not work out.
   news(text) {
     this.note(text);
     if (this.core.voiceLive()) { this.core.emit('voice.note', { how: 'say', text }); return; }
@@ -209,7 +215,7 @@ class Talk {
     const last = this.turns.findLast((t) => t.who === 'you');
     const input = [...this.history];
     const instructions = `${C.CHARACTER}\n\n${this.now(last?.via === 'voice')}${hands ? `\n\n${C.HANDS}` : ''}`;
-    let corrected = 0;
+    let corrected = 0, seen = this.history.at(-1)?.role === 'user' && MURMUR.test(last?.text || '');
     for (let step = 0; step < MOST_STEPS; step++) {
       const r = await this.core.ai.converse({
         instructions, input, schema: REPLY, signal, tools: step < MOST_STEPS - 2 && corrected < 1 ? TOOLS : [],
@@ -219,7 +225,8 @@ class Talk {
       if (r.calls.length) {
         input.push(...r.items);
         for (const call of r.calls) {
-          const { result, note } = await run(this.core, call.name, call.args);
+          const { result, note, seen: visible } = await run(this.core, call.name, call.args);
+          seen = Boolean(visible);
           if (note) this.note(`(LoomOS) ${note}`);
           input.push({ type: 'function_call_output', call_id: call.id, output: result });
         }
@@ -230,6 +237,11 @@ class Talk {
       const say = String(reply.say || '').trim();
       if (reply.danger && !this.danger) { this.danger = true; this.core.stopMaking(); }
       else if (!reply.danger) this.danger = false;
+      // Silence is an answer only to something they can see. Otherwise they do not know whether she heard them.
+      if (!say && !seen && !hands && !corrected++) {
+        input.push({ role: 'developer', content: 'You said nothing, and they cannot see that you heard them. Answer in a few words.' });
+        continue;
+      }
       if (this.danger || hands || (count(say) <= WORDS && questions(say) <= 1)) return { say, danger: this.danger };
       if (corrected++) return { say: shorten(say), danger: false };
       input.push({ role: 'assistant', content: say }, {

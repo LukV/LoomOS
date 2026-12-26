@@ -369,3 +369,31 @@ test('names for her are rolled, so meetings do not drift to the same one (K4)', 
   for (let i = 0; i < 200; i++) { const r = C.rollName(); assert.equal(new Set(r.letters).size, 3); first.add(r.letters[0]); }
   assert.ok(first.size > 15);
 });
+
+test('what they can see needs no words, and anything else does (C9)', async (t) => {
+  const made = { calls: [['show_apps', { show: true }]] };
+  const { me } = await H.core(t, { can: ['apps'], ai: new FakeAI({ answer: (r, last) => {
+    if (last.type === 'function_call_output') return { say: '' };
+    if (last.role === 'developer') return { say: /cannot see that you heard/.test(last.content) ? 'I heard you.' : /Shall I keep this/.test(last.content) ? 'Shall I keep this?' : 'It is there.' };
+    return /apps/.test(last.content) ? made : /rushing|Make/.test(last.content) ? FakeAI.answer(r, last) : { say: '' };
+  } }) });
+  const quiet = async (text) => { const over = me.next('thinking', (m) => !m.on), before = says(me).length; await me.ask('tell', { text }); await over; return says(me).slice(before); };
+  await me.ask('begin');
+  assert.deepEqual(await quiet('show me my apps'), []);
+  assert.deepEqual(await quiet('Mm.'), []);
+  assert.deepEqual(await quiet('My train was late.'), ['I heard you.']);
+  await quiet('I am always rushing');
+  const opened = me.next('app.opened');
+  await quiet('Make it');
+  await opened;
+  await H.sleep(50);
+  assert.ok(!says(me).includes('It is there.'));       // the light says it
+  const asks = me.next('say');
+  await me.ask('app.close');
+  assert.equal((await asks).text, 'Shall I keep this?');
+  await me.ask('app.open', { app: 'breathing' });
+  const before = says(me).length;
+  await me.ask('app.close');
+  await H.sleep(50);
+  assert.equal(says(me).length, before);               // once
+});

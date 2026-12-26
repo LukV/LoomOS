@@ -8,13 +8,13 @@ const path = require('node:path');
 let peer;
 // The peer of the voice tests only makes a sound for a line it has to read. Here it also says what the core gives it to say.
 const SAYS = `{
-  const NEWS = [[/Version \\d+ of/, 'Slower now. Is this closer?'], [/The app is made/, 'There it is. It breathes with you.'], [/touched the plus/, 'What would you like more of?']];
+  const NEWS = [[/Shall I keep this/, 'Shall I keep this?'], [/touched the plus/, 'What would you like more of?']];
   const before = take;
   take = (m) => {
     before(m);
     const text = m.content || '';
     if (m.type === 'session.commentary.append' && text) setTimeout(() => say(text), 300);
-    const news = text.startsWith('(LoomOS)') && NEWS.find(([what]) => what.test(text));
+    const news = m.type === 'session.instructions.append' && text.startsWith('(LoomOS)') && NEWS.find(([what]) => what.test(text));
     if (news) setTimeout(() => say(news[1]), 300);
   };
 } 0`;

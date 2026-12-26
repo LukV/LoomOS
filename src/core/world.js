@@ -250,7 +250,10 @@ class World {
 }
 
 // Two spellings of one name, such as Sara and Sarah, sound the same. Another name does not.
+// Letters that are said the same way are made the same first: Philip and Filip, Stephen and Steven.
+const spoken = (s) => s.toLowerCase().replace(/ph|v/g, 'f').replace(/th/g, 't').replace(/ck|c|q/g, 'k').replace(/y/g, 'i').replace(/z/g, 's').replace(/(.)\1/g, '$1');
 function alike(a, b) {
+  if (spoken(a) === spoken(b)) return true;
   a = a.toLowerCase(); b = b.toLowerCase();
   if (a[0] !== b[0] && !['cks', 'gj', 'iye', 'fpv'].some((g) => g.includes(a[0]) && g.includes(b[0]))) return false;   // Tim and Kim
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);

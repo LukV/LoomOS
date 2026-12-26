@@ -6,6 +6,7 @@ const { Talk } = require('./her.js');
 const { Checker } = require('./checker.js');
 const { key } = require('./ai.js');
 const { refuse } = require('./fail.js');
+const { ASK_KEEP } = require('./tools.js');
 const know = require('./know.js');
 const { STORED } = require('./character.js');
 const VERSION = require('../package.json').version;
@@ -21,6 +22,7 @@ class Core {
     this.job = null;                // the app being made or changed
     this.open = null;               // { app, version, paused, by }
     this.voice = null;              // the client that carries the live voice
+    this.fresh = new Set();         // new apps they have not closed yet
     this.sent = { bytes: 0, requests: 0, last: null };
     ai.onSent = (what) => this.onSent(what);
     this.checker = new Checker(this, checks);
@@ -109,6 +111,7 @@ class Core {
     this.stopVoice();
     this.talk.close();
     this.apps.flush();
+    this.fresh.clear();
     this.talk = new Talk(this, this.talkOptions);
     this.emit('left', {});
   }
@@ -209,10 +212,11 @@ class Core {
     return app;
   }
   ready(app, text) {
+    if (app.current === 1) this.fresh.add(app.id);
     let where = 'There is no screen here to show it on, so say that it can only be seen where there is one.';
     if (this.hasScreen()) {
-      where = 'It is open on the screen now.';
-      try { this.openApp({ app: app.id }); } catch (err) { if (!err.refused) throw err; where = err.message; }
+      // The light turning into the circle says it better than she can.
+      try { this.openApp({ app: app.id }); return this.talk.happened(`(LoomOS) ${text} It is open on the screen now.`); } catch (err) { if (!err.refused) throw err; where = err.message; }
     }
     this.talk.news(`(LoomOS) ${text} ${where} Say one short sentence about it.`);
   }
@@ -263,12 +267,17 @@ class Core {
     return next;
   }
   // `why`: asked, done, next, failed, forgotten, left, screen-gone
-  closeApp({ why = 'asked', quiet = false } = {}) {
+  // Gives true when she should now ask whether to keep it. `byHer`: she asks in the answer she is giving.
+  closeApp({ why = 'asked', quiet = false, byHer = false } = {}) {
     if (!this.open) return quiet || why === 'next' ? undefined : why === 'asked' ? refuse('nothing-open', 'No app is open.') : undefined;
     const { app } = this.open;
     this.open = null;
     this.emit('app.closed', { app, why });
     if (why !== 'next' && why !== 'left' && why !== 'forgotten') this.checker.settleDown();
+    // Once, after the first time they had it. It is kept already, so without an answer nothing is lost.
+    const ask = ['asked', 'done'].includes(why) && !this.making() && !this.talk.danger && this.fresh.delete(app);
+    if (ask && !byHer) this.talk.news(`(LoomOS) They closed the app. ${ASK_KEEP}`);
+    return ask;
   }
   pauseApp(paused) {
     if (!this.open) refuse('nothing-open', 'No app is open.');
