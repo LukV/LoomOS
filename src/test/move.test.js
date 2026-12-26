@@ -240,7 +240,17 @@ test('through the core: pack, leave, unpack elsewhere, greeted there. The key is
   assert.equal(told.world, 'awake');
 });
 
-// Kills a process at a random moment. The work itself is short, so the moment is chosen inside the time it takes.
+// Kills a process at a random moment. The work itself is short, so the moment is chosen inside the time that it takes here now.
+async function takes(args) {
+  const all = [];
+  await Promise.all([0, 1, 2, 3, 4].map((i) => new Promise((ok) => {
+    const p = spawn(process.execPath, [path.join(__dirname, 'move.js'), ...args(i)], { stdio: ['ignore', 'pipe', 'inherit'] });
+    let from;
+    p.stdout.on('data', (d) => { from ||= Date.now(); if (/done/.test(d)) all.push(Date.now() - from); });
+    p.on('close', ok);
+  })));
+  return Math.max(10, all.sort((a, b) => a - b)[2] || 0);
+}
 function killed(args, most) {
   return new Promise((ok) => {
     const p = spawn(process.execPath, [path.join(__dirname, 'move.js'), ...args], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -256,10 +266,15 @@ test('K8: killed at 50 random moments while packing, unpacking and forgetting', 
   lived(good);
   await pack({ dir: good, file, passphrase: 'a long enough one', work: 4 });
   const packed = tree(good);
+  const long = {
+    pack: await takes((i) => ['pack', good, path.join(base, `t${i}.loom`)]),
+    unpack: await takes((i) => ['unpack', path.join(base, `t${i}`), file]),
+    forget: await takes((i) => { lived(path.join(base, `g${i}`)); return ['forget', path.join(base, `g${i}`)]; }),
+  };
   const tally = { pack: [0, 0], unpack: [0, 0, 0], forget: [0, 0] };
   await rounds(50, async (i) => {      // packing never touches the world, and never leaves a file that looks finished but is not
     const to = path.join(base, `p${i}.loom`);
-    const done = (await killed(['pack', good, to], 60)).includes('done');
+    const done = (await killed(['pack', good, to], long.pack)).includes('done');
     tally.pack[done ? 1 : 0]++;
     assert.deepEqual(tree(good), packed);
     if (done) assert.ok(fs.existsSync(to));
@@ -271,7 +286,7 @@ test('K8: killed at 50 random moments while packing, unpacking and forgetting', 
     w.settleName('you', { name: 'Old' });
     new Apps(w).create({ ...made(3), name: 'Older' }, 'old words');
     w.setState('asleep');
-    const before = tree(dir), done = (await killed(['unpack', dir, file], 60)).includes('done');
+    const before = tree(dir), done = (await killed(['unpack', dir, file], long.unpack)).includes('done');
     if (Object.keys(tree(dir)).some((f) => /^\.(arriving|placing)/.test(f))) tally.unpack[2]++;
     const after = new World(dir);
     new Apps(after);
@@ -284,7 +299,7 @@ test('K8: killed at 50 random moments while packing, unpacking and forgetting', 
   await rounds(50, async (i) => {
     const dir = path.join(base, `f${i}`);
     lived(dir);
-    const said = await killed(['forget', dir], 60);
+    const said = await killed(['forget', dir], long.forget);
     const w = new World(dir), a = new Apps(w);
     assert.deepEqual(w.missing, []);
     if (said.includes('you.name')) assert.deepEqual(w.find('zoë'), []);

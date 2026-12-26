@@ -11,8 +11,9 @@ function items(world, apps) {
   const list = [];
   // `part` is where the app that is always there shows it: what I know, or how I am (A39).
   const add = (id, label, value, from, forget = true) => list.push({ id, part: /^(look|voice)/.test(id) ? 'how' : 'know', label, value, from, forget });
-  if (you.name) add('you.name', 'What I call you', you.say ? `${you.name} (say ${you.say})` : you.name, heard(you));
-  if (her.name) add('her.name', 'What you call me', her.say ? `${her.name} (say ${her.say})` : her.name, 'we settled on it together');
+  const aloud = (p) => (p.say && p.say.toLowerCase() !== p.name.toLowerCase() ? `${p.name} (say ${p.say})` : p.name);
+  if (you.name) add('you.name', 'What I call you', aloud(you), heard(you));
+  if (her.name) add('her.name', 'What you call me', aloud(her), 'we settled on it together');
   if (world.world.met) add('met', 'When we met', world.world.met, 'the clock of this computer', false);
   for (const a of apps.list()) {
     add(`apps/${a.id}`, 'An app I made', `${a.name}, version ${a.current} of ${a.versions.length}`, a.versions[0].made);
