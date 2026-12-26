@@ -108,11 +108,33 @@ The core decides which app is open, the frame draws it. One client with `can: ["
 | `offer` | `because`: their words. She is offering an app in this turn |
 | `making` | `app` (`null` when it is new), `change` |
 | `made` | `ok`, `app`, `version`, `name`, or `code` when it failed |
+| `mended` | `app`, `version`: a repair that nobody asked for went in, at a pause or while it was closed (A11, A12) |
 | `put-back` | `app`, `name`, `was`, `now` |
 
 The frame, not the core, limits what an app may ask (A4, A5, `thread.shape` and so on) and passes only `data.get` and `data.set` on, filling in `app` itself.
-A new version of the open app arrives as `app.closed` (`next`) and `app.opened`.
+A new version of the open app arrives as `app.closed` (`next`) and `app.opened`. That is also the answer to `app.resume` when the app was mended during the pause: then no `app.resumed` comes.
+`app.open` can be refused with `checking` (it never ran and is being tried first, and opens by itself) or `broken` (it failed its check).
 Generated pages take colour and type from CSS variables that the frame sets from the look: `--loom-text`, `--loom-font`, `--loom-size`. They are transparent.
+
+## Trying a page out of sight
+
+The core judges pages, the graphical layer runs them, in the same sealed frame as the real ones. `src/app/check.js` does all of this:
+`await serveChecks({ core, window })`. Do it before showing an app. From `check.ready` on, the core shows no page that did not run there first.
+
+| Request | With | Does |
+|---|---|---|
+| `check.ready` | | "I can run pages out of sight." Apps that never ran are tried now |
+| `check.done` | `check`, `report` | What happened |
+
+These two go only to the client that said `check.ready`:
+
+| Event | With |
+|---|---|
+| `check` | `check`: a number, `html`, `needs`, `data`: a copy, `steps`: such as `[["start", 2000]]` in ms, `speed`: how many times faster the clocks of the page go |
+| `check.stop` | `check`: no longer needed |
+
+`report` is `{ log, problems, ended, data }`. A line of `log` is `[ms, what, values, error]`: `what` is a request, `loomos` with a step, or `text` with the words on the screen. `ms` counts on the clock of the page.
+Several checks can run at once. Without an answer in time a page counts as failed. When the client goes away it counts as not run.
 
 ## What she keeps
 
@@ -122,7 +144,7 @@ Generated pages take colour and type from CSS variables that the frame sets from
 | `file` | `path` | `text` of one file of the world |
 | `forget` | `what`: the `id` of an item, `sure` | Without `sure: true` nothing happens and it gives `asked`, `item` and `text` to ask with. With it: `forgotten` and `remains`, the files that still hold the words |
 | `name` | `who`: `you` or `her`, `name`, `say` | A typed name: the spelling is then sure |
-| `changes` | | `changes`: `{ kind, id, name, version, made, asked, repair, checked, current }` |
+| `changes` | | `changes`: `{ kind, id, name, version, made, asked, repair, checked, second, current }`. `checked`: `passed`, `failed`, `not run` or `unknown`. `second`: `passed`, `failed`, or `null` before the second look |
 | `look` | | `look`: complete and within its limits (W21), `version` |
 | `voice` | | `voice`: description, model, id |
 | `voice.id` | `voice`: an id, or `null` | |
@@ -153,7 +175,7 @@ Event: `world { state }`. After it, start again with `begin`. A world that was p
 | Voice and light (`src/app`) | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
 | Pack, unpack, the always-there app | `pack.js` (with `age.js` and `tar.js`). The app is `openUs({ core, bounds, onClose })` in `src/app/us/index.js`: a view that the frame adds on `app.opened` with `us` and ends with `view.webContents.close()` | What `core.js` decides about when it is allowed. The top right corner of that view, for the close icon |
 | App frame and icons | A client with `apps` | `app.*`, `data.*`, `icons` |
-| Maker and checker | `maker.js` (`make`). For the second check: listen to `app.opened`, use `app.page`. A repair goes in with `core.apps.change(id, made, { repair })` during a pause, and has no message yet because it runs inside the core | What `make` is given and gives back |
+| Maker and checker | `maker.js` (`make`), `checker.js` (when a page is tried, repairs, what needs a yes), `measure.js` (reads the log), and `app/check.js` | What `make` is given and gives back |
 | Installer and stick | `system.js` | The names in it |
 
 Another AI: `LOOMOS_AI=path/to/file.js`, a class with the methods listed at the top of `ai.js`. `src/test/fake-ai.js` is one, so every part can be tried without a key.

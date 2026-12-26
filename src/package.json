@@ -11,6 +11,7 @@
     "test:look": "electron test/screen/look.js --no-sandbox /tmp/loomos-look",
     "test:voice": "electron test/screen/voice.js --windowed --no-sandbox",
     "test:frame": "sh test/frame/all.sh",
+    "test:checks": "node --test test/checks/check.test.js",
     "visitors": "node test/visitors/meet.js",
     "core": "node core/serve.js",
     "loom": "node terminal/loom.js"

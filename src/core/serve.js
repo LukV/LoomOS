@@ -54,6 +54,8 @@ const ANSWERS = {
   'app.pause': (core) => core.pauseApp(true),
   'app.resume': (core) => core.pauseApp(false),
   'app.failed': (core, m) => core.appFailed(m.app),
+  'check.ready': (core, m, client) => { client.can.add('check'); core.checker.arrived(); },
+  'check.done': (core, m, client) => core.checker.done(client, m.check, m.report),
   'app.page': (core, m) => { core.usable(); return { html: core.apps.page(m.app, m.version ?? undefined) }; },
   'app.change': (core, m) => { core.changeApp({ app: m.app, asked: String(m.asked || '').trim() || refuse('bad-value', 'Say what should change.') }); },
   'app.put-back': (core, m) => { const r = core.putBack({ app: m.app, version: m.version ?? null }); return { app: r.app.id, name: r.app.name, was: r.was, now: r.now }; },

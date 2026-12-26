@@ -79,14 +79,35 @@ class Apps {
     return fs.readFileSync(file, 'utf8');
   }
 
-  // made: { name, html, needs, checked } as the maker gives it.
+  version(id, n = this.get(id).current) { return this.get(id).versions.find((v) => v.n === n) || refuse('unknown', 'There is no such version.'); }
+  has(id, n) { return Boolean(this.all.get(id)?.versions.some((v) => v.n === n)); }
+  // Everything about one version that the maker and the checker need. `asked` holds the changes that led to it, oldest first.
+  detail(id, n) {
+    const app = this.get(id), data = this.data(id), asked = [], v = this.version(id, n);
+    let was = null;
+    for (let at = v; at; at = app.versions.find((o) => o.n === at.from)) {
+      if (!at.asked) continue;
+      if (!asked.length) was = app.versions.find((o) => o.n === at.from)?.rhythm || null;
+      asked.unshift(at.asked);
+    }
+    return { name: app.name, because: app.because, asked, was, html: this.page(id, n), needs: needsOf(this.page(id, n)), rhythm: v.rhythm || null, minutes: v.minutes ?? null, data, fields: plain(data) ? Object.keys(data) : [] };
+  }
+  // What a check found out about a version. The version itself is never edited (A13).
+  mark(id, n, { checked, second }) {
+    const app = structuredClone(this.get(id)), v = app.versions.find((o) => o.n === n);
+    Object.assign(v, checked && { checked }, second && { second });
+    this.commit(app);
+    this.all.set(id, app);
+  }
+
+  // made: { name, html, needs, checked, rhythm, minutes } as the maker gives it.
   create(made, because) {
     checkPage(made.html);
     const name = String(made.name || 'Breathing').replace(/[\p{Cc}<>]/gu, '').trim().slice(0, 40) || 'Breathing';
     const base = name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 34) || 'breathing';
     let id = base;
     for (let i = 2; this.all.has(id) || RESERVED.includes(id) || fs.existsSync(this.path(id)); i++) id = `${base}-${i}`;
-    const app = { id, name, because, needs: made.needs, current: 1, versions: [{ n: 1, made: this.world.stamp(), asked: null, checked: made.checked }] };
+    const app = { id, name, because, needs: made.needs, current: 1, versions: [{ n: 1, made: this.world.stamp(), asked: null, ...kept(made) }] };
     saveFolder(this.path(id), { 'versions/1/index.html': made.html, 'app.json': app });
     this.all.set(id, app);
     return structuredClone(app);
@@ -99,7 +120,7 @@ class Apps {
     const app = structuredClone(this.get(id));
     const n = Math.max(...app.versions.map((v) => v.n), ...this.pages(id)) + 1;
     saveFolder(this.path(id, 'versions', String(n)), { 'index.html': made.html });
-    app.versions.push({ n, made: this.world.stamp(), asked, checked: made.checked, from: app.current, ...(repair && { repair }) });
+    app.versions.push({ n, made: this.world.stamp(), asked, ...kept(made), from: app.current, ...(repair && { repair }) });
     app.current = n;
     app.needs = made.needs;
     this.commit(app);
@@ -112,7 +133,12 @@ class Apps {
     const app = structuredClone(this.get(id));
     const was = app.current;
     const now = app.versions.find((v) => v.n === was);
-    n ??= now.from ?? app.versions.filter((v) => v.n < was).at(-1)?.n;
+    if (n === null) {
+      // A repair is not what they asked for, so it goes together with the change it mended.
+      let asked = now;
+      while (asked?.repair && asked.from) asked = app.versions.find((v) => v.n === asked.from);
+      n = asked?.from ?? now.from ?? app.versions.filter((v) => v.n < was).at(-1)?.n;
+    }
     if (n === undefined) refuse('nothing-earlier', 'This is its first version. There is nothing earlier.');
     if (!app.versions.some((v) => v.n === n) || !this.pages(id).includes(n)) refuse('unknown', 'There is no such version.');
     app.current = n;
@@ -185,6 +211,7 @@ class Apps {
   }
 }
 
+const kept = ({ checked, second, rhythm, minutes }) => ({ checked, ...(second && { second }), ...(rhythm && { rhythm }), ...(minutes && { minutes }) });
 function checkPage(html) {
   if (typeof html !== 'string' || !html.trim()) refuse('bad-page', 'There is no page.');
   if (Buffer.byteLength(html) > PAGE_LIMIT) refuse('too-large', 'The page is larger than 200 KB.');

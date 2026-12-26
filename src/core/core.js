@@ -3,6 +3,7 @@
 const { World } = require('./world.js');
 const { Apps } = require('./apps.js');
 const { Talk } = require('./her.js');
+const { Checker } = require('./checker.js');
 const { key } = require('./ai.js');
 const { refuse } = require('./fail.js');
 const know = require('./know.js');
@@ -14,7 +15,7 @@ const VOICE_OPENS = 15_000;    // the live voice gets this long to say her first
 const ALWAYS = { app: 'us', name: 'Us' };   // the app that is always there (A37): its name is this one setting
 
 class Core {
-  constructor({ dir, ai, log = () => {}, maker = require('./maker.js'), packer = require('./pack.js'), system = require('./system.js'), talk = {} }) {
+  constructor({ dir, ai, log = () => {}, maker = require('./maker.js'), packer = require('./pack.js'), system = require('./system.js'), talk = {}, checks = {} }) {
     Object.assign(this, { dir, ai, log, maker, packer, system, talkOptions: talk });
     this.clients = new Set();       // { can: Set, send(message) }
     this.job = null;                // the app being made or changed
@@ -22,6 +23,7 @@ class Core {
     this.voice = null;              // the client that carries the live voice
     this.sent = { bytes: 0, requests: 0, last: null };
     ai.onSent = (what) => this.onSent(what);
+    this.checker = new Checker(this, checks);
     this.load();
   }
 
@@ -58,6 +60,7 @@ class Core {
   join(client) { this.clients.add(client); clearTimeout(this.alone); }
   part(client) {
     this.clients.delete(client);
+    this.checker.parted(client);
     if (this.voice === client) this.stopVoice();
     if (this.open?.by === client) this.closeApp({ why: 'screen-gone' });
     if (!this.clients.size && this.talk) this.alone = setTimeout(() => this.leave(), LEFT_ALONE).unref();
@@ -97,6 +100,7 @@ class Core {
   leave() {
     if (!this.talk) return;
     this.stopMaking();
+    this.checker.stop();
     this.closeApp({ why: 'left', quiet: true });
     this.stopVoice();
     this.talk.close();
@@ -182,7 +186,7 @@ class Core {
   }
   makeApp({ because, wish = '' }) {
     this.awake();
-    this.start({ app: null, change: false }, (signal) => this.maker.make({ ai: this.ai, because, wish, language: this.language(), change: null, signal }), (made) => {
+    this.start({ app: null, change: false }, (signal) => this.maker.make({ ai: this.ai, because, wish, language: this.language(), change: null, signal, check: (page) => this.checker.before(page, signal) }), (made) => {
       const app = this.apps.create(made, because);
       this.emit('made', { ok: true, app: app.id, version: 1, name: app.name });
       this.ready(app, `The app is made and kept. It is called ${app.name} (id ${app.id}).`);
@@ -191,9 +195,9 @@ class Core {
   changeApp({ app: word, asked }) {
     this.awake();
     const app = this.apps.find(word);
-    const data = this.apps.data(app.id);
-    const change = { asked, name: app.name, html: this.apps.page(app.id), needs: app.needs, fields: data && typeof data === 'object' ? Object.keys(data) : [] };
-    this.start({ app: app.id, change: true }, (signal) => this.maker.make({ ai: this.ai, because: app.because || '', wish: '', language: asked, change, signal }), (made) => {
+    const page = this.apps.detail(app.id, app.current);
+    const change = { ...page, asked, proposal: this.checker.offered(app.id) };
+    this.start({ app: app.id, change: true }, (signal) => this.maker.make({ ai: this.ai, because: app.because || '', wish: '', language: asked, change, signal, check: (made) => this.checker.before({ ...made, data: page.data }, signal) }), (made) => {
       const now = this.apps.change(app.id, made, { asked });
       this.emit('made', { ok: true, app: app.id, version: now.current, name: now.name });
       this.ready(now, `Version ${now.current} of ${now.name} is made, as they asked. The earlier one is kept and can be put back.`);
@@ -202,7 +206,10 @@ class Core {
   }
   ready(app, text) {
     let where = 'There is no screen here to show it on, so say that it can only be seen where there is one.';
-    if (this.hasScreen()) { this.openApp({ app: app.id }); where = 'It is open on the screen now.'; }
+    if (this.hasScreen()) {
+      where = 'It is open on the screen now.';
+      try { this.openApp({ app: app.id }); } catch (err) { if (!err.refused) throw err; where = err.message; }
+    }
     this.talk.news(`(LoomOS) ${text} ${where} Say one short sentence about it.`);
   }
   putBack({ app: word, version = null }) {
@@ -215,7 +222,7 @@ class Core {
   changes() {
     this.usable();
     const of = (kind, id, name, current, versions) => versions.map((v) => ({
-      kind, id, name, version: v.n, made: v.made, asked: v.asked, repair: v.repair || null, checked: v.checked || null, current: v.n === current }));
+      kind, id, name, version: v.n, made: v.made, asked: v.asked, repair: v.repair || null, checked: v.checked || null, second: v.second || null, current: v.n === current }));
     return [...this.apps.list().flatMap((a) => of('app', a.id, a.name, a.current, a.versions)),
       ...of('look', 'look', 'my look', this.world.looks.current, this.world.looks.versions)].sort((a, b) => (a.made < b.made ? -1 : 1));
   }
@@ -238,6 +245,9 @@ class Core {
     if (word === 'us') next = { ...ALWAYS, version: null, needs: [] };
     else {
       const app = this.apps.find(word);
+      // A10: what has not run anywhere is tried first, and what failed is never shown.
+      if (this.checker.untried(app.id)) { this.checker.tryFirst(app.id, true); refuse('checking', 'It has never run yet, so it is being tried out of sight first. It opens by itself in a few seconds if it works.'); }
+      if (this.apps.version(app.id).checked === 'failed') refuse('broken', 'This version did not work when it was tried, so it is not shown. It can be changed or put back.');
       this.apps.beforeRun(app.id);
       next = { app: app.id, name: app.name, version: app.current, needs: app.needs };
     }
@@ -245,6 +255,7 @@ class Core {
     this.closeApp({ why: 'next' });
     this.open = { ...next, paused: false, by };
     this.emit('app.opened', next);
+    if (word !== 'us') this.checker.opened(next.app);
     return next;
   }
   // `why`: asked, done, next, failed, forgotten, left, screen-gone
@@ -253,12 +264,15 @@ class Core {
     const { app } = this.open;
     this.open = null;
     this.emit('app.closed', { app, why });
+    if (why !== 'next' && why !== 'left' && why !== 'forgotten') this.checker.settleDown();
   }
   pauseApp(paused) {
     if (!this.open) refuse('nothing-open', 'No app is open.');
     if (this.open.paused === paused) return;
+    if (!paused && this.open.stale) { this.openApp({ app: this.open.app }); return; }   // it was mended during the pause
     this.open.paused = paused;
     this.emit(paused ? 'app.paused' : 'app.resumed', { app: this.open.app });
+    if (paused) this.checker.settleDown();
   }
   appFailed(app) {
     if (this.open?.app !== app) return;
@@ -377,7 +391,7 @@ class Core {
     return { awake: true };
   }
 
-  stop() { this.apps?.flush(); this.talk?.close(); this.stopMaking(); }
+  stop() { this.checker.stop(); this.apps?.flush(); this.talk?.close(); this.stopMaking(); }
 }
 
 module.exports = { Core, ALWAYS };
