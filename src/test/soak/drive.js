@@ -72,7 +72,7 @@ async function round(n) {
   layer.on('exit', (code) => { if (!done) { note(`FAIL the graphical layer ended with ${code}`); process.exit(1); } });
   let done = false;
   me = await until(() => connect({}).catch(() => null), 'the core');
-  me.on('*', (m) => { lately.push(`${((Date.now() - began) / 1000).toFixed(1)} ${m.type} ${m.app || ''} ${m.version || ''} ${m.why || ''}`); lately.splice(0, lately.length - 25); });
+  me.on('*', (m) => { lately.push(`${((Date.now() - began) / 1000).toFixed(1)} ${m.type} ${m.app || ''} ${m.version || ''} ${m.why || ''} ${m.who || ''} ${m.text || ''}`); lately.splice(0, lately.length - 25); });
   me.on('say', () => hers++); me.on('turn', (m) => { if (m.who === 'her') hers++; });
   me.on('gone', () => { if (!done) { note('FAIL the core is gone'); process.exit(1); } });
   await until(() => hers, 'her first line', 40_000); await wait(4000);
