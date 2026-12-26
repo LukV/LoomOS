@@ -1,16 +1,18 @@
 # Her apps
 
-An app is a small web page that she made for you. It is sealed off, and everything it needs it asks LoomOS for.
+An app is a small web page that she made for you. It starts sealed off, and everything it needs it asks LoomOS for. You can
+open a door for it. It cannot open one itself.
 
 ## Sealed off
 
-- **A1** An app cannot reach the internet, files, the microphone, the camera, the clipboard, other apps, her memory or the
+- **A1** Without your yes, an app cannot reach the internet, files, the microphone, the camera, the clipboard, other apps, her memory or the
   conversation. It cannot open windows or leave its own page.
 - **A2** An app that crashes, never stops, or floods LoomOS with work is ended before it has held up her light, her voice or the
   way out for three seconds. That includes console lines, blobs and pages that are heavy to draw.
 - **A3** You can always leave an app, by voice, by key and from the terminal. No app can prevent it.
 
-**An iframe is not enough.** Tried in Chromium on 24 December 2026: from a sandboxed frame with a strict content policy,
+**An iframe is not enough.** LoomOS runs on Chromium, through Electron, and apps are Chromium pages. The question is only which
+wall Chromium puts around them, because a door that opens without your yes makes consent meaningless. Tried on 24 December 2026: from a sandboxed frame with a strict content policy,
 an app still sent network packets through WebRTC, still left its page for a web address, and froze the whole screen with an
 endless loop. What did hold, in Electron 45.8.2:
 
@@ -50,6 +52,23 @@ LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may ask `don
 
 The breathing app draws no circle of its own. It asks for the form `circle` and changes its size, so the app grows out of her.
 Words on screen are few, and in the language of the conversation.
+
+## Doors you can open
+
+An app that shows the weather needs the internet, and a singing trainer needs the microphone. That is allowed, with your yes.
+
+- **A21** She asks in plain words what the app wants, from where and why: "It wants to read the weather from this one site. Is that
+  all right?" You say yes to one named place or one device, never to "the internet" or "everything".
+- **A22** LoomOS does the work and hands the app the result. The app itself stays sealed, so nothing goes out that LoomOS did not
+  see, and closing the door works at once.
+- **A23** The yes comes from you, by voice or in the terminal, never from the app or from her. It holds for that app and that
+  purpose. A new version that wants more asks again.
+- **A24** The terminal shows which doors are open and what went through them. You can close each one.
+- **A25** An app that may both read something personal and send to the internet gets an extra warning that says so, because together
+  they can carry it out.
+
+**In the first release candidate no door is built.** A breathing app needs none, and a door that nothing uses cannot be tested
+properly. The list `needs` in `app.json` is the place where doors come later. An unknown need is refused, as now.
 
 ## Made in the moment
 
