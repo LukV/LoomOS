@@ -27,7 +27,11 @@ show() {
 }
 
 echo "[session] $(date -Is) start $(basename "$dir")" >"$state/session.log"
+words='The light did not start, twice, so this is her in text.'
+[ -d "${LOOMOS_ROOT:-/opt/loomos}/previous/app" ] && words="$words \"step back\" returns to the LoomOS before this one, without internet."
 failed=0
+# Chosen in the start menu of the stick.
+if grep -qw loomos.text /proc/cmdline; then failed=2; words='Her in text.'; fi
 while [ $failed -lt 2 ]; do
   began=$(date +%s)
   # The second try leaves the graphics card out of it.
@@ -38,7 +42,6 @@ while [ $failed -lt 2 ]; do
   echo "[session] $(date -Is) the light ended with $ended, failure $failed" >>"$state/session.log"
 done
 
-words='The light did not start, twice, so this is her in text. "step back" returns to the LoomOS before this one, without internet.'
 export WLR_RENDERER=pixman
 # foot rather than the bare screen, because a session started by the login screen has no text screen of its own.
 show foot --log-no-syslog -f monospace:size=14 -o colors.background=1d1210 -o colors.foreground=e8dcd0 \

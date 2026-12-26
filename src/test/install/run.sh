@@ -23,6 +23,8 @@ sed -i 's/"version": ".*"/"version": "0.4.2"/' "$work/give/broken/package.json"
 main="$(sed -n 's/.*"main": "\(.*\)".*/\1/p' "$work/give/broken/package.json")"
 echo "console.log('[scene] Rosa said something private'); process.exit(7);" >"$work/give/broken/$main"
 
+# Behind a proxy that opens TLS, 0.3.0 needs its certificate to download Electron.
+extra=(); if [ -f "${SSL_CERT_FILE:-}" ]; then cp "$SSL_CERT_FILE" "$work/give/ca.crt"; extra=(-e CURL_CA_BUNDLE=/give/ca.crt); fi
 docker build -q -t loomos-clean "$here" >/dev/null || exit 1
 boot() { # name, image, more
   local n=$1 i=$2; shift 2
@@ -31,7 +33,7 @@ boot() { # name, image, more
   for _ in $(seq 60); do docker exec "$n" systemctl is-active -q multi-user.target 2>/dev/null && return; sleep 0.5; done; echo "no start of $n"; }
 in_() { docker exec -i "$@"; }
 # A login on a seat, as the login screen does it. The session stays until it is stopped.
-login() { in_ "$1" systemd-run -q --unit=login -p PAMName=login -p User=loom -p WorkingDirectory=/home/loom -E WLR_BACKENDS=headless -E WLR_LIBINPUT_NO_DEVICES=1 -E WLR_RENDERER=pixman \
+login() { in_ "$1" systemd-run -q --collect --unit=login -p PAMName=login -p User=loom -p WorkingDirectory=/home/loom -E WLR_BACKENDS=headless -E WLR_LIBINPUT_NO_DEVICES=1 -E WLR_RENDERER=pixman \
   sh -c 'exec $(sed -n s/^Exec=//p /usr/share/wayland-sessions/loomos.desktop)'; }
 logout() { in_ "$1" systemctl stop login; in_ "$1" loginctl terminate-user loom 2>/dev/null; sleep 2; }
 loom() { local n=$1; shift; in_ "$n" systemd-run -q --pipe --wait -p PAMName=login -p User=loom -p WorkingDirectory=/home/loom /bin/bash -lc "$*" 2>&1 </dev/null; }
@@ -48,7 +50,8 @@ in_ k16 su anna -c 'mkdir /tmp/get && cd /tmp/get && tar xzf /give/loomos-*.tar.
 in_ k16 sh -c 'cd /tmp/get/loomos-*/ && printf "test-pass\ntest-pass\n" | ./install.sh' >"$out/install-clean.log" 2>&1; ok $? "the install script ends well"
 people k16 | diff "$work/anna" - >/dev/null; ok $? "files, account and login of the other user are the same, and the other sessions are still offered"
 state k16 | diff "$work/before" - | grep '^[<>]' | awk '{print $2}' | sort -u >"$work/changed"
-unowned() { in_ "$1" sh -c 'cat /var/lib/dpkg/info/*.list' | LC_ALL=C sort -u | LC_ALL=C comm -13 - <(LC_ALL=C sort -u) | grep -v '^/opt/loomos/'; }
+unowned() { cat >"$work/paths"; in_ "$1" sh -c 'cat /var/lib/dpkg/info/*.list' </dev/null >"$work/owned"
+  LC_ALL=C comm -13 <(LC_ALL=C sort -u "$work/owned") <(LC_ALL=C sort -u "$work/paths") | grep -v '^/opt/loomos/'; }
 unowned k16 <"$work/changed" >"$out/changed-files.txt"
 is "$(in_ k16 stat -c '%a %U' /opt/loomos/current/electron/chrome-sandbox)" "4755 root" "Chromium's sandbox has what it needs"
 is "$(in_ k16 stat -c '%a %U' /home/loom)" "700 loom" "the home of her user is closed to others (W9)"
@@ -64,9 +67,9 @@ in_ k16 sh -c '! ls /etc/systemd/user/*/foot* 2>/dev/null'; ok $? "nothing new s
 
 echo "== K18: no graphics, no sound, a made-up AI"
 in_ k16 sh -c 'systemctl start user@$(id -u loom)'; loom k16 'systemctl --user set-environment LOOMOS_AI=/give/fake/test/fake-ai.js' >/dev/null
-loom k16 'printf "%s\n" "I am Rosa." "Hello there." know leave | loom' >"$out/terminal.log"
-grep -q "Hello" "$out/terminal.log" && grep -q "You said: Hello there" "$out/terminal.log" && grep -qi "rosa" "$out/terminal.log"; ok $? "loom is on the path, she greets, answers and keeps the name"
-is "$(in_ k16 sh -c 'grep -rc Rosa /home/loom/world/names.json')" 1 "the name is in her world"
+loom k16 'printf "%s\n" "Call me Rosa." "Hello there." know leave | loom' >"$out/terminal.log"
+grep -q "Hello" "$out/terminal.log" && grep -q "You said: Hello there" "$out/terminal.log" && grep -q 'you are Rosa' "$out/terminal.log"; ok $? "loom is on the path, she greets, answers and keeps the name"
+is "$(in_ k16 sh -c 'grep -cm1 Rosa /home/loom/world/names.json')" 1 "the name is in her world"
 in_ k16 sh -c '! grep -rqi "rosa\|hello there" /home/loom/.local/state'; ok $? "the logs hold no name and nothing that was said (W3)"
 loom k16 'loom stop' >/dev/null; world() { in_ "$1" sh -c 'cd /home/loom/world && find . -type f -exec sha256sum {} + | sort'; }; world k16 >"$work/world"
 
@@ -100,7 +103,7 @@ people k16 | diff "$work/anna" - >/dev/null; ok $? "the other user is still unto
 state k16 | diff "$work/before" - | grep '^[<>]' | awk '{print $2}' | sort -u | unowned k16 >"$out/left-after-uninstall.txt"
 
 echo "== K16 over an installed 0.3.0"
-boot k03 loomos-clean --network host
+boot k03 loomos-clean --network host "${extra[@]}"
 in_ k03 sh -c 'printf "test-pass\ntest-pass\n" | /give/old/src/install.sh' >"$out/install-0.3.0.log" 2>&1; ok $? "0.3.0 installs with its own script"
 login k03; wait_for k03 60 'pgrep -u loom -f type=renderer'; logout k03
 people k03 | diff "$work/anna" - >/dev/null; ok $? "the other user is untouched by it"

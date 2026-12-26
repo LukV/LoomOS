@@ -22,8 +22,8 @@ trap unmount EXIT
 fresh() { unmount; if grep -q " $root" /proc/mounts; then echo "something is still mounted in $root" >&2; exit 1; fi; rm -rf --one-file-system /var/tmp/loomos-stick/root; mkdir -p "$root"; }
 drop() { for f in "$@"; do rm -rf --one-file-system "${root:?}/${f:?}"; done; }   # inside the new system only
 
-# The system without LoomOS takes longest and seldom changes, so it is kept between builds. Remove base.tar to make it again.
-if [ ! -f "$work/base.tar" ]; then
+# The system without LoomOS takes longest and seldom changes, so it is kept between builds. Remove base to make it again.
+if [ ! -d "$work/base" ]; then
   fresh
   echo "1/5  Ubuntu, as little as can carry her"
   debootstrap --variant=minbase --components=main,universe,restricted --include=ca-certificates "$suite" "$root" "$mirror" >"$work/debootstrap.log"
@@ -48,12 +48,12 @@ if [ ! -f "$work/base.tar" ]; then
     libnss3 libgbm1 libgl1-mesa-dri libegl1 libxss1 libgtk-3-0t64 libasound2t64 >"$work/apt.log" 2>&1 || { tail -20 "$work/apt.log"; exit 1; }
   inside apt-get clean
   unmount
-  tar -C "$root" -cf "$work/base.tar.part" . && mv "$work/base.tar.part" "$work/base.tar"
+  mv "$root" "$work/base"
 else
   echo "1/5  Ubuntu, from the build before"
-  fresh
-  tar -C "$root" -xpf "$work/base.tar"
 fi
+fresh
+rmdir "$root"; cp -a "$work/base" "$root"
 
 echo "2/5  LoomOS, with the same install script as on a computer"
 mounts
@@ -77,7 +77,8 @@ echo loomos >"$root/etc/hostname"; printf '127.0.0.1 localhost loomos\n::1 local
 echo "3/5  Taking out what an ordinary laptop does not need"
 kernel="$(ls "$root/lib/modules" | head -1)"; m="lib/modules/$kernel/kernel"
 # These first are about safety and not about size: without a driver for them, the disks in the computer do not exist here.
-drop "$m"/drivers/{nvme,ata,md,target,block/drbd}
+drop "$m"/drivers/{nvme,ata,target,block/drbd}
+find "$root/$m/drivers/md" -type f ! -name 'dm-crypt.ko*' -delete   # RAID and the like
 find "$root/$m/drivers/scsi" -mindepth 1 -maxdepth 1 -type d -exec rm -rf --one-file-system {} +
 find "$root/$m/drivers" \( -name 'vmd.ko*' -o -name 'virtio_blk.ko*' -o -name 'virtio_scsi.ko*' \) -delete
 drop "$m"/drivers/{infiniband,media,staging,iio,isdn,atm,mtd,comedi,gpib,accel,fpga,hwtracing,vfio,vhost,ntb,rapidio,w1,parport,memstick,firewire,edac,crypto/intel/qat} \
