@@ -69,8 +69,10 @@ async function connect({ socket = paths.socket(), can = [], start = false, wait 
   let s;
   try { s = await open(socket); } catch (err) {
     if (!start) throw err;
-    startCore();
-    for (const until = Date.now() + wait; !s;) {
+    // The system has started it or does so again in a second. Another one beside it would not end at logout.
+    let own = Date.now() + (process.env.LOOMOS_BY_SYSTEM ? 4000 : 0);
+    for (const until = own + wait; !s;) {
+      if (Date.now() >= own) { startCore(); own = Infinity; }
       await new Promise((ok) => setTimeout(ok, 60));
       try { s = await open(socket); } catch (e) { if (Date.now() > until) throw e; }
     }
