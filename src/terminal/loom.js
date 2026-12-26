@@ -20,6 +20,7 @@ const HELP = `Type to talk to her. These lines are for LoomOS itself:
   key                     give the key for the AI service. It is never shown again
   status                  how the system is, and what was sent
   pack, unpack, wake      move to another computer
+  step back, step forward to the LoomOS before this one, and undo that
   leave                   end the conversation
   stop                    stop LoomOS in the background
   help                    this
@@ -135,6 +136,14 @@ const COMMANDS = [
     const r = await core.ask('wake');
     if (r.asked) { if (!await yes(r.text)) return note('She sleeps on.'); await core.ask('wake', { sure: true }); }
     await core.ask('begin');
+  }],
+  // The launcher does it, because it must also work when nothing here does: loom step-back.
+  [/^step[- ](back|forward)$/i, async ([, way]) => {
+    if (!process.env.LOOMOS_LAUNCHER) return note('This LoomOS was not installed, so there is no other version of it.');
+    ending = true;   // stepping stops the core
+    const r = require('node:child_process').spawnSync(process.env.LOOMOS_LAUNCHER, [`step-${way.toLowerCase()}`], { encoding: 'utf8' });
+    note(r.stdout.trim() || 'That did not work.');
+    if (r.status === 0) finish(); else ending = false;
   }],
   [/^leave$/i, async () => { await core.ask('leave'); finish(); }],
   [/^stop$/i, async () => { ending = true; await core.ask('stop'); }],

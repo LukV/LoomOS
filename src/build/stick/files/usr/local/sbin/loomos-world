@@ -1,0 +1,58 @@
+#!/bin/bash
+# Opens the encrypted partition for her world, and makes it the first time (W10).
+# It holds the home of her user and the networks this stick knows. The key lies on the readable part until there is a passphrase.
+set -uo pipefail
+stick=/run/loomos/stick; key=$stick/loomos/world.key; kept=/var/lib/loomos/kept; umask 077
+say() { echo "$*" >/dev/tty1; }
+lost() { echo "loomos-world: $1" >&2; echo lost >/run/loomos/world; chmod 644 /run/loomos/world; exit 0; }
+writable() { mount -o remount,"$1" $stick; }
+
+boot=$(findmnt -no SOURCE $stick); disk=/dev/$(lsblk -no PKNAME "$boot" | head -1)
+[ -b "$disk" ] || lost "no disk under $boot"
+
+# What can be set from any computer, in a text file on the stick. Only plain values are taken from it.
+value() { sed -n "s/^$1=\([A-Za-z0-9_,/+-]*\)[[:space:]]*$/\1/p" $stick/loomos.txt | tail -1; }
+layout=$(value KEYBOARD); variant=$(value KEYBOARD_VARIANT); zone=$(value TIMEZONE)
+printf 'XKBMODEL="pc105"\nXKBLAYOUT="%s"\nXKBVARIANT="%s"\nBACKSPACE="guess"\n' "${layout:-us}" "$variant" >/etc/default/keyboard
+chmod 644 /etc/default/keyboard
+[ "${layout:-us}" = us ] || setupcon --force --keyboard-only 2>/dev/null
+if [ -n "$zone" ] && [ "$zone" = "${zone#*..}" ] && [ -f "/usr/share/zoneinfo/$zone" ]; then ln -sfn "/usr/share/zoneinfo/$zone" /etc/localtime; fi
+
+# Only on this stick, and only by the name this script gave it.
+part() { lsblk -nrpo NAME,PARTLABEL "$disk" | awk -v l="$1" '$2 == l { print $1; exit }'; }
+world=$(part loomos-world)
+if [ -z "$world" ]; then
+  # A first start that was cut off left "loomos-new", with nothing in it yet.
+  world=$(part loomos-new)
+  if [ -z "$world" ]; then
+    sfdisk -q --relocate gpt-bak-std "$disk" 2>/dev/null
+    echo 'type=CA7D7CCB-63ED-4C53-861C-1742536059CC, name=loomos-new' | sfdisk -q --append --no-reread --no-tell-kernel "$disk" || lost "no room on the stick"
+    partx -u "$disk" || partx -a "$disk"
+    udevadm settle -t 10
+    world=$(part loomos-new)
+    [ -b "$world" ] || lost "the new partition does not appear"
+  fi
+  [ "$(blockdev --getsize64 "$world")" -gt 134217728 ] || lost "too little room on the stick"
+  writable rw && head -c 64 /dev/urandom >$key && sync -f $key || lost "the key cannot be written"
+  # A random key needs no slow stretching. A passphrase gets it later.
+  cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file $key "$world" || lost "it cannot be encrypted"
+  cryptsetup open --key-file $key "$world" world || lost "it does not open"
+  mkfs.ext4 -q -m 0 -L loomos-world /dev/mapper/world || lost "it cannot be formatted"
+  sfdisk -q --no-reread --no-tell-kernel --part-label "$disk" "$(cat "/sys/class/block/${world##*/}/partition")" loomos-world || lost "it cannot be named"
+  sync; writable ro
+elif [ -f $key ]; then
+  cryptsetup open --key-file $key "$world" world || lost "the key does not fit"
+else
+  say; say "  Her world is locked. Type your passphrase and press Enter."
+  until printf '  > ' >/dev/tty1; IFS= read -rs words </dev/tty1 && printf %s "$words" | cryptsetup open --key-file - "$world" world; do say; say "  That was not it. Try again."; done
+  words=; say
+fi
+fsck.ext4 -p /dev/mapper/world >/dev/null; [ $? -lt 4 ] || lost "her world is damaged"
+mkdir -p $kept
+mount -o noatime,nosuid,nodev /dev/mapper/world $kept || lost "it cannot be mounted"
+if [ ! -d $kept/home ]; then rm -rf /var/lib/loomos/kept/new; cp -a /home/loom $kept/new && mv $kept/new $kept/home; fi
+mkdir -p $kept/wifi
+mount --bind $kept/home /home/loom
+mount --bind $kept/wifi /etc/NetworkManager/system-connections
+if [ -f $key ]; then echo open; else echo sealed; fi >/run/loomos/world
+chmod 644 /run/loomos/world

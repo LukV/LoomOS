@@ -1,7 +1,7 @@
 {
   "name": "loomos",
-  "version": "0.3.0",
-  "description": "LoomOS prototype 3: the first ten seconds",
+  "version": "0.4.0",
+  "description": "LoomOS release candidate 1",
   "private": true,
   "main": "app/main.js",
   "scripts": {
@@ -10,7 +10,8 @@
     "test": "node --test test/*.test.js",
     "visitors": "node test/visitors/meet.js",
     "core": "node core/serve.js",
-    "loom": "node terminal/loom.js"
+    "loom": "node terminal/loom.js",
+    "tar": "build/tar.sh"
   },
   "devDependencies": {
     "electron": "45.8.2"

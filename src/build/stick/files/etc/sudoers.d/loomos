@@ -1,0 +1,1 @@
+loom ALL=(root) NOPASSWD: /usr/local/sbin/loomos-seal ""
