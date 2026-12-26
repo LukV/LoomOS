@@ -48,5 +48,5 @@ show foot --log-no-syslog -f monospace:size=14 -o colors.background=1d1210 -o co
   sh -c 'printf "%s\n\n" "$1"; "$2" loom || { echo "She does not answer in text either. This is a shell. Try: loom step-back"; PATH="$HOME/.local/bin:$PATH" bash; }' - "$words" "$LOOMOS_LAUNCHER" && exit 0
 echo "[session] $(date -Is) no text window either, ended with $ended" >>"$state/session.log"
 [ -t 0 ] || exit 1
-printf '%s\n\n' "$words"
+printf '\033[?25h%s\n\n' "$words"   # with a cursor, which the stick hides while it starts
 exec "$LOOMOS_LAUNCHER" loom

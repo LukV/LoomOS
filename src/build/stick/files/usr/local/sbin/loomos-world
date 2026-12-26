@@ -44,7 +44,7 @@ elif [ -f $key ]; then
   cryptsetup open --key-file $key "$world" world || lost "the key does not fit"
 else
   say; say "  Her world is locked. Type your passphrase and press Enter."
-  until printf '  > ' >/dev/tty1; IFS= read -rs words </dev/tty1 && printf %s "$words" | cryptsetup open --key-file - "$world" world; do say; say "  That was not it. Try again."; done
+  until printf '\033[?25h  > ' >/dev/tty1; IFS= read -rs words </dev/tty1 && printf %s "$words" | cryptsetup open --key-file - "$world" world; do say; say "  That was not it. Try again."; done
   words=; say
 fi
 fsck.ext4 -p /dev/mapper/world >/dev/null; [ $? -lt 4 ] || lost "her world is damaged"
