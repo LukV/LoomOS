@@ -369,3 +369,12 @@ test('names for her are rolled, so meetings do not drift to the same one (K4)', 
   for (let i = 0; i < 200; i++) { const r = C.rollName(); assert.equal(new Set(r.letters).size, 3); first.add(r.letters[0]); }
   assert.ok(first.size > 15);
 });
+
+test('after hours of talking only the end goes along, and she still answers', async (t) => {
+  const { me, ai } = await H.core(t);
+  await me.ask('begin');
+  for (let i = 0; i < 20; i++) await me.talk(`${i} ${'word '.repeat(1500)}`);
+  const { input } = ai.requests.at(-1);
+  assert.ok(input.length < 30 && input.at(-1).content.startsWith('19 '), `${input.length} messages`);
+  assert.equal((await me.ask('know')).items.length > 0, true);
+});

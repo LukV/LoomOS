@@ -11,6 +11,7 @@ const RETRY = 5000;
 const CALM = 60_000;             // after a minute without a word the first meeting counts as over (W10)
 const MOST_STEPS = 6;            // tool rounds in one turn
 const WORDS = 40;                // C2
+const LONGEST = 100_000;         // characters of one conversation that go along: some hours of talking. Without an end she would one day be refused for good
 
 const REPLY = {
   type: 'object', additionalProperties: false, required: ['danger', 'say'],
@@ -207,7 +208,7 @@ class Talk {
   // One turn: tools as often as needed, then what she says. With `hands` for the live voice, which speaks itself.
   async answer(signal, { hands = false } = {}) {
     const last = this.turns.findLast((t) => t.who === 'you');
-    const input = [...this.history];
+    const input = this.lately(LONGEST);
     const instructions = `${C.CHARACTER}\n\n${this.now(last?.via === 'voice')}${hands ? `\n\n${C.HANDS}` : ''}`;
     let corrected = 0;
     for (let step = 0; step < MOST_STEPS; step++) {
@@ -308,15 +309,16 @@ class Talk {
     clearTimeout(this.retrying);
   }
 
+  // The end of the conversation matters most.
+  lately(room) { return this.history.slice(this.history.findLastIndex((h) => (room -= h.content.length) < 0) + 1); }
+
   // ---- For the live voice: what a session is made with
 
   session() {
     const { voice } = this.core.world;
     const start = this.opened ? [] : [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Speak first. Say exactly: "${this.line()}" Then stop and listen.` }] }];
-    // The service takes 128 messages and 8,192 tokens. The end of the conversation matters most.
-    let room = 16_000;
-    const lately = this.history.slice(-100);
-    const past = lately.slice(lately.findLastIndex((h) => (room -= h.content.length) < 0) + 1).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
+    // The service takes 128 messages and 8,192 tokens.
+    const past = this.lately(16_000).slice(-100).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
     return {
       model: voice.model,
       instructions: `${C.CHARACTER}\n\n${this.now(true)}\n\n${C.LIVE}\n\nHow you sound: ${voice.description}`,
