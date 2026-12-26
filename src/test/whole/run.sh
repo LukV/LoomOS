@@ -6,7 +6,7 @@
 # The folder gets film.mp4, said.txt (what was said and done, with the second of the film), pictures and log.txt.
 set -e
 here=$(cd "$(dirname "$0")" && pwd); kind=$1; mkdir -p "$2"; out=$(cd "$2" && pwd); size=1280x800
-work=$(mktemp -d /tmp/loomos-whole-XXXXXX); trap 'pkill -u 4242 -f "$work" 2>/dev/null; sleep 0.5; rm -rf "$work"' EXIT
+work=$(mktemp -d /tmp/loomos-whole-XXXXXX); trap 'pkill -u 4242 -f "$work" 2>/dev/null || true; sleep 0.5; rm -rf "$work"' EXIT
 chown 4242:4242 "$work"; mkdir -p "$out/pictures"; chown -R 4242:4242 "$out"
 if [ -n "$NODE_EXTRA_CA_CERTS" ]; then cp "$NODE_EXTRA_CA_CERTS" "$work/ca.crt"; chmod 644 "$work/ca.crt"; fi
 env -i PATH="$PATH" HOME="$work" LANG=C.UTF-8 TZ="${TZ:-Europe/Brussels}" HTTPS_PROXY="$HTTPS_PROXY" NO_PROXY="$NO_PROXY" NODE_USE_ENV_PROXY=1 NODE_EXTRA_CA_CERTS="$work/ca.crt" \
