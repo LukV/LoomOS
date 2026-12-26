@@ -106,6 +106,8 @@
       if (this.painting && (this.painting.W !== W || this.painting.H !== H)) this.painting = null;
       if (!this.painting) {
         const sheet = this.spare || document.createElement('canvas');
+        // The graphics process can end (a driver, an app that was stopped, a computer that slept) and takes the painted room along.
+        sheet.oncontextrestored = () => { this.painted = this.spare = this.painting = null; };
         if (sheet.width !== W || sheet.height !== H) { sheet.width = W; sheet.height = H; }
         this.painting = { sheet, W, H, now, room, row: 0, g: sheet.getContext('2d', { alpha: false }) };
       }

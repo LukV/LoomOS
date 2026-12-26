@@ -100,6 +100,9 @@ function clean(given) {
   // L12: the cross on its dark glass, also when a white app shines through it.
   if (contrast(out.icons.colour, darker(out)) < 4.5 || contrast(out.icons.colour, mix(darker(out), [255, 255, 255], 0.38)) < 3) restore('icons', 'colour');
   if (out.lines.thinnest > out.lines.thickest) restore('lines', 'thinnest', 'thickest');
+  // The same for a few hairs of light: about an eighth of what Clay draws is the least that is still seen.
+  const { count, thinnest, thickest, strengthDay, strengthNight } = out.lines;
+  if (count * (thinnest + thickest) * Math.min(strengthDay, strengthNight) < 1.5) restore('lines', 'count', 'thinnest', 'thickest', 'strengthDay', 'strengthNight');
   return { look: out, replaced };
 }
 

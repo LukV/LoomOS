@@ -158,7 +158,8 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       onProblem: () => { if (!wrong++) console.error('[shell] apps: the open app has an error in it'); },
       onKey,
       onEnd(reason) {
-        if (reason === 'slows her light') tooHeavy.add(key);
+        // Not while it was leaving: then the next thing on the screen may be what is slow.
+        if (reason === 'slows her light' && (it ? shown === it && !it.replaced : !mine.cancelled)) tooHeavy.add(key);
         if (!it || shown !== it || it.replaced) return; // it never got as far as the screen, or it was ended here
         shown = null;
         draw();

@@ -58,5 +58,14 @@ test('an app that works hard for a second and answers again is left alone', asyn
   await sleep(5000);
   assert.equal(log.end, null);
 });
+test('a plain page that covers everything is left alone, and her light goes on behind it', async () => {
+  const { log } = await open('solid', '<style>html, body { margin: 0; height: 100%; background: #fff; }</style>');
+  await sleep(1500);
+  const from = await beats(); await sleep(1000); const n = await beats() - from;
+  await sleep(1500);
+  assert.equal(log.end, null);
+  assert.ok(n > 12, `${n} frames in a second`);
+  return { note: `${n} frames in a second` };
+});
 
 run();

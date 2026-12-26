@@ -158,23 +158,25 @@ function unguardApp(pid) {
 // While a copy runs out of sight (app/check.js) it is the first to be suspected, and the app in use gets a fresh start after it.
 let copies = 0, copyGone = -Infinity;
 function lightWatch(window, isCopy) {
-  let since = 0, slow = 0, usable = false;
+  let since = 0, slow = 0, limit = 0; // 0 until her light has been seen moving
   const twoFrames = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))';
   const probe = () => {
     if (window.isDestroyed()) return;
     since = performance.now();
     window.webContents.executeJavaScriptInIsolatedWorld(990, [{ code: twoFrames }]).then(() => {
-      if (performance.now() - since < LIMITS.slowFrame) { slow = 0; usable = true; }
+      const took = performance.now() - since;
+      if (!limit && took < LIMITS.slowFrame) limit = Math.max(LIMITS.slowFrame, took * 4); // a heavy look on a slow computer is not the app's doing
+      if (took < limit) slow = 0;
       since = 0;
     }, () => { since = 0; });
   };
   probe(); // before the app draws anything
-  const slowFor = () => (since && usable ? performance.now() - since : 0);
+  const slowFor = () => (since && limit ? performance.now() - since : 0);
   const tick = () => {
     if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) { slow = 0; return false; }
     if (!since) probe();
     else if (!isCopy && (copies || performance.now() - copyGone < LIMITS.copyLeaves)) slow = 0;
-    else if (slowFor() > LIMITS.slowFrame) slow += 1;
+    else if (slowFor() > limit) slow += 1;
     return slow >= LIMITS.slowTicks;
   };
   // Work the app left in the graphics process can hold her light for many seconds more. Chromium starts that process
@@ -217,6 +219,9 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
     },
   });
   view.setBackgroundColor('#00000000'); // A20
+  // Behind a page that covers everything Chromium draws her only once a second: her voice would falter, and the app would be
+  // taken for one that slows her light. A corner nobody sees keeps a few of her pixels in the picture.
+  view.setBorderRadius(2);
   const wc = view.webContents;
   let state = 'loading'; // loading, ready, running, paused, stopped, closed
   const isCopy = Boolean(seen.ask);

@@ -159,11 +159,11 @@ const EVENTS = {
   back() { trouble = need = null; Words.hide(); begin(); },
   'app.opened'({ app }) { over(app); },
   'app.closed'() { over(null); },
-  icons({ show }) { light?.lift(show); },
+  icons({ show }) { light?.lift(show); document.body.classList.toggle('icons', show); Words.paint(); },
   'voice.note': (m) => live.exchange?.note(m),
   left() { rest(); mic.left = true; Words.hide(); },
   world({ state }) { live.stop(); if (state === 'awake') { Words.hide(); begin(); } else Words.show(state === 'asleep' ? boot.stored.asleep : 'I cannot read this world.', { stays: true }); },
-  gone() { live.stop(); over(null); light?.lift(false); },
+  gone() { live.stop(); over(null); EVENTS.icons({ show: false }); },
   here() { trouble = need = null; begin(); },
 };
 for (const [type, f] of Object.entries(EVENTS)) window.loom.on(type, f);

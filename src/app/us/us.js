@@ -196,5 +196,6 @@ addEventListener('keydown', (e) => {
   if (asking) { const { id } = asking; asking = null; rows(); focus(id); } else ask('close');
 });
 addEventListener('resize', draw);
+$('room').addEventListener('contextrestored', draw);         // the graphics process ended and took the picture along
 setInterval(draw, 5 * 60_000);
 load().catch((e) => note(e.message)).finally(() => { $('page').focus(); document.body.dataset.ready = 'yes'; });

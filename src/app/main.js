@@ -95,6 +95,7 @@ const text = {
   make() {
     this.view = new WebContentsView({ webPreferences: PREFERENCES() });
     this.view.setBackgroundColor('#1d1210');
+    this.view.setBorderRadius(2);                // she goes on at full speed behind it, see frame.js
     stay(this.view.webContents);
     this.view.webContents.loadURL(`${ORIGIN}/view.html`);
   },
