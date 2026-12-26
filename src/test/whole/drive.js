@@ -148,7 +148,7 @@ async function move() {
   await key(TEXT); await wait(2500);
   await text(`unpack ${file}`); await text('a long enough phrase', 0);
   if (!voice) { await until(() => seen.some((m) => m.type === 'world'), 'her world', 30_000); await wait(1500); await text('key'); await text(KEY); }
-  await until(() => JSON.parse(world()['names.json']).you.name === 'Noor', 'the names');
+  await until(() => JSON.parse(world()['names.json'] || '{}').you?.name === 'Noor', 'the names');
   const now = world();
   for (const f of Object.keys(before)) if (f !== 'voice.json' || !voice) assert.equal(now[f], before[f], `${f} changed on the way`);
   ok(`${Object.keys(before).length} files are the same as before`);
