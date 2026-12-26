@@ -18,6 +18,8 @@ function answer(request, last) {
   // Writing down names behind the live voice.
   if (/^Kept for them/.test(last.content)) {
     const n = [...last.content.matchAll(/(?:call me|i'?m) (\p{Lu}\S*?)[.!]?$/gimu)].at(-1);
+    const h = [...last.content.matchAll(/^THEY.*?: (.*you are (\p{Lu}\S*?)[.!]?)$/gmu)].at(-1);
+    if (h) return call(['settle_name', { who: 'her', name: h[2], say: h[2], spelling_confirmed: false, agreed: h[1], another_name: false }]);
     return n ? call(['settle_name', { who: 'you', name: n[1], say: n[1], spelling_confirmed: false, agreed: '', another_name: false }]) : { say: 'nobody hears this' };
   }
   const t = last.content;

@@ -51,14 +51,15 @@ const greeted = async (line) => { await until(() => hers().includes(line), `"${l
 
 // Said by the made-up microphone, or typed on the screen. Gives what she answered.
 let said = 0;
-async function say(text, { answer = true, read = 3500 } = {}) {
+// `her`: what the live voice answers by itself. Without it she hands the work to the core.
+async function say(text, { answer = true, read = 3500, her = null } = {}) {
   const before = hers().length, from = seen.length;
   if (voice) {
     await ask('scene', 'fake.talk(true)');
     const parts = text.match(/\S+\s*/g);
     for (const w of parts) { await ask('peer', `hear(${JSON.stringify(w)})`); await wait(260); }
     await ask('scene', 'fake.talk(false)');
-    await ask('peer', `delegate('d${++said}')`);
+    await ask('peer', her ? `say(${JSON.stringify(her)})` : `delegate('d${++said}')`);
   } else { await hand('type', text); await wait(300); await key('Return'); }
   if (!answer) return '';
   // What appears or goes on the screen is an answer too: then she may say nothing.
@@ -85,7 +86,7 @@ async function meet() {
   await greeted("Hello. I'm new here.");
   await picture('first-line');
   if (voice) {
-    await say('Call me Noor.'); await say('I think you are Fenna.');
+    await say('Call me Noor.', { her: "Noor. I don't have a name yet, myself." }); await say('I think you are Fenna.', { her: 'Fenna. Yes. That sounds like someone.' });
   } else {
     await say("I'm Noor.");
     // She may bring a name of her own, or turn this one down once (C12). Then it is insisted on.
@@ -96,9 +97,9 @@ async function meet() {
   await until(() => names().you.name === 'Noor' && names().her.name === 'Fenna', 'both names on disk', 20_000).catch(() => { throw new Error(`names: ${JSON.stringify(names())}`); });
   ok('both names are kept');
 
-  await say("I've been rushing all day.");
+  await say("I've been rushing all day.", { her: 'All that hurry. I want to make you something to breathe with. May I?' });
   if (!voice && !seen.some((m) => m.type === 'offer')) await say('My breath is all over the place. Is there something for that?');
-  await until(() => seen.some((m) => m.type === 'offer'), 'an offer', 5000); ok(`she offers it because of "${seen.find((m) => m.type === 'offer').because}"`);
+  if (!voice) await until(() => seen.some((m) => m.type === 'offer'), 'an offer', 5000).then(() => ok(`she offers it because of "${seen.find((m) => m.type === 'offer').because}"`));
   const from = Date.now();
   await say(voice ? 'Make it, please.' : 'Yes, please make that.', { read: 0 });
   await until(app, 'an app', 90_000); await open(await app(), 1);

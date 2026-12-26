@@ -5,9 +5,6 @@ const { FakeAI, answer } = require('../fake-ai.js');
 const ask = require('./ask.js');
 
 const AFTER = [
-  [/^Their name is kept/, "Noor. I don't have a name yet, myself."],
-  [/^Your name is kept/, 'Fenna. Yes. That sounds like someone.'],
-  [/^You are offering/, 'All that hurry. I want to make you something to breathe with. May I?'],
   [/^You started making/, 'Give me a second.'],
   [/^You started on a new version/, 'One moment.'],
   [/is back at version|^The icons are on/, ''],       // they see it
