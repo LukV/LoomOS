@@ -185,7 +185,11 @@ class Apps {
       if (!w) continue;
       clearTimeout(w.timer);
       this.waiting.delete(k);
-      if (this.all.has(k)) save(this.path(k, 'data.json'), w.data);
+      if (this.all.has(k)) try { save(this.path(k, 'data.json'), w.data); } catch (err) {
+        if (!err.refused) throw err;
+        w.timer = setTimeout(() => this.flush(k), 5000).unref();   // kept in memory until the disk takes it
+        this.waiting.set(k, w);
+      }
     }
   }
 

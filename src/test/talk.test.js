@@ -172,6 +172,18 @@ test('someone in danger gets no app, and one being made is stopped (C20)', async
   assert.ok(!me.seen.some((m) => m.type === 'app.opened'));
 });
 
+test('someone in danger is never met with silence, also not after "..." (C20)', async (t) => {
+  let told = false;
+  const { me } = await H.core(t, { ai: new FakeAI({ answer: (r, last) => {
+    if (last.role === 'developer') { told = true; return { danger: true, say: 'I am here.' }; }
+    return last.content === '...' ? { danger: true, say: '' } : { danger: true, say: 'Are you safe now?' };
+  } }) });
+  await me.ask('begin');
+  await me.talk('I do not want to live');
+  assert.equal(await me.talk('...'), 'I am here.');
+  assert.ok(told);
+});
+
 test('because must be words they really said (A8)', async (t) => {
   let step = 0;
   const { me, core } = await H.core(t, { ai: new FakeAI({ answer: () => (step++ === 0 ? { calls: [['make_app', { because: 'I hate my job', wish: '' }]] } : { say: 'No.' }) }) });
@@ -396,4 +408,15 @@ test('what they can see needs no words, and anything else does (C9)', async (t) 
   await me.ask('app.close');
   await H.sleep(50);
   assert.equal(says(me).length, before);               // once
+});
+
+test('after hours of talking only the end goes along, and she still answers', async (t) => {
+  const { me, ai } = await H.core(t);
+  await me.ask('begin');
+  for (let i = 0; i < 20; i++) await me.talk(`${i} ${'word '.repeat(1500)}`);
+  const { input } = ai.requests.at(-1);
+  assert.ok(input.length < 30 && input.at(-1).content.startsWith('19 '), `${input.length} messages`);
+  await me.talk(`${'word '.repeat(30_000)}the end`);
+  assert.ok(ai.requests.at(-1).input.length === 1 && ai.requests.at(-1).input[0].content.endsWith('the end'));
+  assert.equal((await me.ask('know')).items.length > 0, true);
 });

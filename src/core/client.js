@@ -61,7 +61,7 @@ function startCore() {
   fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
   const out = fs.openSync(log, 'a', 0o600);
   // The variable makes Electron behave as plain Node, when the graphical layer is the one that starts the core.
-  spawn(process.execPath, [path.join(__dirname, 'serve.js')], { detached: true, stdio: ['ignore', out, out], cwd: '/', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+  spawn(process.execPath, [path.join(__dirname, 'serve.js')], { detached: true, stdio: ['ignore', out, out], cwd: '/', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', LOOMOS_ON_DEMAND: '1' } }).unref();
   fs.closeSync(out);
 }
 
@@ -69,8 +69,10 @@ async function connect({ socket = paths.socket(), can = [], start = false, wait 
   let s;
   try { s = await open(socket); } catch (err) {
     if (!start) throw err;
-    startCore();
-    for (const until = Date.now() + wait; !s;) {
+    // The system has started it or does so again in a second. Another one beside it would not end at logout.
+    let own = Date.now() + (process.env.LOOMOS_BY_SYSTEM ? 4000 : 0);
+    for (const until = own + wait; !s;) {
+      if (Date.now() >= own) { startCore(); own = Infinity; }
       await new Promise((ok) => setTimeout(ok, 60));
       try { s = await open(socket); } catch (e) { if (Date.now() > until) throw e; }
     }

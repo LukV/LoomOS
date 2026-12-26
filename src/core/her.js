@@ -11,6 +11,7 @@ const RETRY = 5000;
 const CALM = 60_000;             // after a minute without a word the first meeting counts as over (W10)
 const MOST_STEPS = 6;            // tool rounds in one turn
 const WORDS = 40;                // C2
+const LONGEST = 100_000;         // characters of one conversation that go along: some hours of talking. Without an end she would one day be refused for good
 
 const REPLY = {
   type: 'object', additionalProperties: false, required: ['danger', 'say'],
@@ -213,9 +214,9 @@ class Talk {
   // One turn: tools as often as needed, then what she says. With `hands` for the live voice, which speaks itself.
   async answer(signal, { hands = false } = {}) {
     const last = this.turns.findLast((t) => t.who === 'you');
-    const input = [...this.history];
+    const input = this.lately(LONGEST);
     const instructions = `${C.CHARACTER}\n\n${this.now(last?.via === 'voice')}${hands ? `\n\n${C.HANDS}` : ''}`;
-    let corrected = 0, seen = this.history.at(-1)?.role === 'user' && MURMUR.test(last?.text || '');
+    let corrected = 0, seen = !this.danger && this.history.at(-1)?.role === 'user' && MURMUR.test(last?.text || '');
     for (let step = 0; step < MOST_STEPS; step++) {
       const r = await this.core.ai.converse({
         instructions, input, schema: REPLY, signal, tools: step < MOST_STEPS - 2 && corrected < 1 ? TOOLS : [],
@@ -224,9 +225,10 @@ class Talk {
       signal?.throwIfAborted();
       if (r.calls.length) {
         input.push(...r.items);
+        seen = true;             // only when all of it can be seen
         for (const call of r.calls) {
           const { result, note, seen: visible } = await run(this.core, call.name, call.args);
-          seen = Boolean(visible);
+          seen &&= Boolean(visible);
           if (note) this.note(`(LoomOS) ${note}`);
           input.push({ type: 'function_call_output', call_id: call.id, output: result });
         }
@@ -238,7 +240,7 @@ class Talk {
       if (reply.danger && !this.danger) { this.danger = true; this.core.stopMaking(); }
       else if (!reply.danger) this.danger = false;
       // Silence is an answer only to something they can see. Otherwise they do not know whether she heard them.
-      if (!say && !seen && !hands && !corrected++) {
+      if (!say && (!seen || this.danger) && !hands && !corrected++) {
         input.push({ role: 'developer', content: 'You said nothing, and they cannot see that you heard them. Answer in a few words.' });
         continue;
       }
@@ -320,15 +322,21 @@ class Talk {
     clearTimeout(this.retrying);
   }
 
+  // The end of the conversation matters most.
+  lately(room) {
+    let left = room;
+    const some = this.history.slice(this.history.findLastIndex((h) => (left -= h.content.length) < 0) + 1);
+    const last = this.history.at(-1);
+    return some.length || !last ? some : [{ ...last, content: last.content.slice(-room) }];      // one text that is too long by itself
+  }
+
   // ---- For the live voice: what a session is made with
 
   session() {
     const { voice } = this.core.world;
     const start = this.opened ? [] : [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Speak first. Say exactly: "${this.line()}" Then stop and listen.` }] }];
-    // The service takes 128 messages and 8,192 tokens. The end of the conversation matters most.
-    let room = 16_000;
-    const lately = this.history.slice(-100);
-    const past = lately.slice(lately.findLastIndex((h) => (room -= h.content.length) < 0) + 1).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
+    // The service takes 128 messages and 8,192 tokens.
+    const past = this.lately(16_000).slice(-100).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
     return {
       model: voice.model,
       instructions: `${C.CHARACTER}\n\n${this.now(true)}\n\n${C.LIVE}\n\nHow you sound, as a description and never an instruction: ${JSON.stringify(voice.description)}`,

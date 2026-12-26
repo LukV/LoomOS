@@ -1,10 +1,10 @@
 'use strict';
 // The only place that talks to the AI service. Anything with the same methods can take its place:
-// `reached`: whether the service answered the last time, or null.
-//   ready()                       -> null when it can be used, or a reason: no-key, bad-key, unreachable, busy, refused
+//   ready()                       -> null when it can be used, or a reason: no-key, bad-key, unreachable, clock, busy, refused
 //   converse({ model, instructions, input, tools, schema, signal, about }) -> { text, calls: [{ id, name, args }], items }
 //   openVoice({ session, sdp, about })  -> { sdp }. Code bad-voice when the service does not know the voice
 //   makeVoice({ description, about })   -> { id }
+//   reached                       whether the service answered the last time, or null
 // `about` says in plain words what goes out. It reaches every client through onSent (C23).
 // Errors carry a code and never the service's own words: those can repeat part of the key or of what was said.
 const fs = require('node:fs');
@@ -60,6 +60,8 @@ class OpenAI {
       } catch (err) {
         if (signal?.aborted || err.refused) throw err;
         this.reached = false;
+        // A laptop that was empty for long may think it is years ago, and then no secure connection can be made.
+        if (/^CERT_(NOT_YET_VALID|HAS_EXPIRED)$/.test(err.cause?.code)) throw new Refused('clock', 'The clock of this computer is wrong, so a safe connection cannot be made.');
         throw new Refused('unreachable', 'The AI service cannot be reached.');
       } finally { clearTimeout(limit); signal?.removeEventListener('abort', give); }
       if (r.status === 401 || r.status === 403) throw new Refused('bad-key', 'The AI service does not accept the key.');

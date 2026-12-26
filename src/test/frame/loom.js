@@ -33,7 +33,7 @@ loom.start = async ({ apps = [] } = {}) => {
   for (const a of apps) loom.make(...a);
   it.shell = new BrowserWindow({ width: 1280, height: 800, x: 0, y: 0, frame: false, backgroundColor: '#ac6e5c', webPreferences: { backgroundThrottling: false, spellcheck: false } });
   await it.shell.loadFile(path.join(__dirname, 'scene.html'));
-  const scene = (code) => it.shell.webContents.executeJavaScript(code).catch(() => {});
+  const scene = async (code) => (it.shell.isDestroyed() ? undefined : it.shell.webContents.executeJavaScript(code).catch(() => {}));
   const light = {
     shape(v) { log.lights.push(v); log.light.push('shape'); scene(`shape(${JSON.stringify(v)})`); },
     freeze() { log.light.push('freeze'); scene('freeze()'); }, release() { log.light.push('release'); scene('release()'); },

@@ -11,6 +11,7 @@ exports.NO_RUSH = "No rush. I'm not going anywhere.";
 exports.STORED = {
   lost: "I've lost the connection. I can't hear you for now.",
   unreachable: "I can't reach the internet yet. Once I can, we can talk.",
+  clock: "The clock of this computer is wrong, so I can't make a safe connection. Once the date and time are right, we can talk.",
   'no-key': "I can't talk yet. I need a key for the AI service first.",
   'bad-key': "The AI service doesn't accept the key I have. I need another one.",
   busy: "The AI service isn't answering. I'll keep trying.",

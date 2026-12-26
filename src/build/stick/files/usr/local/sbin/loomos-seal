@@ -1,6 +1,6 @@
 #!/bin/bash
 # Replaces the key beside her world by a passphrase, read from the input. Her world itself is not rewritten (W10).
-# The new way in is tried before the old one goes.
+# The new way in is tried before the old one goes. If the power goes halfway, loomos-world asks for the passphrase and finishes it.
 set -euo pipefail
 stick=/run/loomos/stick; key=$stick/loomos/world.key; umask 077
 IFS= read -r words || true
@@ -9,9 +9,9 @@ world=$(cryptsetup status world | sed -n 's/^ *device: *//p')
 printf %s "$words" | cryptsetup luksAddKey -q --pbkdf argon2id --pbkdf-memory 524288 --key-file $key "$world" -
 printf %s "$words" | cryptsetup open --test-passphrase --key-file - "$world"
 cryptsetup luksRemoveKey -q "$world" $key
+trap 'mount -o remount,ro $stick' EXIT
 mount -o remount,rw $stick
 head -c 64 /dev/urandom | dd of=$key conv=notrunc,fsync status=none
 rm -f $key
 sync
-mount -o remount,ro $stick
 echo sealed >/run/loomos/world

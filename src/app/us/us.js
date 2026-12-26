@@ -144,7 +144,7 @@ function fileRows() {
 
 // ---- This computer
 
-const TROUBLE = { 'bad-key': 'The AI service does not accept it.', 'no-key': '', unreachable: 'The AI service cannot be reached.', busy: 'The AI service is not answering.' };
+const TROUBLE = { 'bad-key': 'The AI service does not accept it.', 'no-key': '', unreachable: 'The AI service cannot be reached.', clock: 'The clock of this computer is wrong.', busy: 'The AI service is not answering.' };
 const STICK = {
   open: ['Not locked', 'This stick. Whoever finds it can read what I keep, until you type passphrase in the terminal (Ctrl+Alt+T).'],
   sealed: ['Locked with your passphrase', 'This stick'],

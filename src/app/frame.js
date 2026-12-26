@@ -84,22 +84,32 @@ const REQUESTS = {
 };
 const NEEDS = new Set(Object.values(REQUESTS).map((r) => r.need).filter(Boolean));
 
+// Chromium never gives back what a session took, so a few are used again, by one app at a time. An app finds nothing in it: its page
+// has no origin and so no storage, nothing is cached, and what could be there is cleared once its process has gone.
+const spare = [];
 let count = 0;
-async function sealedSession(ses, html) {
-  let served = false;
+const borrowed = () => spare.pop() || sealed(session.fromPartition(`loom-app-${++count}`, { cache: false })); // in memory
+function giveBack(it) {
+  it.html = null;
+  it.ses.closeAllConnections().then(() => it.ses.clearData()).then(() => spare.push(it), () => {});
+}
+function sealed(ses) {
+  const it = { ses, html: null }; // `html` is given once for each app
   ses.setPermissionRequestHandler((_wc, _permission, allow) => allow(false));
   ses.setPermissionCheckHandler(() => false);
   ses.setDevicePermissionHandler(() => false);
   ses.setSpellCheckerLanguages([]); // Chromium downloads a dictionary for every session, past all of the below
   ses.setSpellCheckerEnabled(false);
   ses.on('will-download', (event) => event.preventDefault());
-  ses.webRequest.onBeforeRequest((details, answer) => answer({ cancel: details.url !== PAGE || served }));
+  ses.webRequest.onBeforeRequest((details, answer) => answer({ cancel: details.url !== PAGE || it.html === null }));
   ses.protocol.handle('loom-app', () => {
-    if (served) return new Response(null, { status: 404 });
-    served = true;
+    const { html } = it;
+    if (html === null) return new Response(null, { status: 404 });
+    it.html = null;
     return new Response(html, { headers: { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': POLICY } });
   });
-  await ses.setProxy(NOWHERE);
+  it.ready = ses.setProxy(NOWHERE);
+  return it;
 }
 
 // Memory an app takes is mostly its own, but blobs and pictures land in processes it shares with her.
@@ -204,10 +214,10 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   if (unknown !== undefined) throw new Error(`Unknown need "${String(unknown).slice(0, 40)}".`);
   const allowed = new Set(needs);
 
-  const ses = session.fromPartition(`loom-app-${++count}`, { cache: false }); // in memory, for this app only
+  const seal = borrowed();
   const view = new WebContentsView({
     webPreferences: {
-      session: ses,
+      session: seal.ses,
       preload: path.join(__dirname, 'frame-preload.js'),
       additionalArguments: [`--loom-style=${encodeURIComponent(style)}`],
       nodeIntegrationInSubFrames: true, // gives no Node here: it runs the preload script in frames inside the app too
@@ -306,7 +316,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   let inside = 0;
   wc.on('frame-created', () => { if (++inside > LIMITS.frames + 1) close('too many frames'); }); // the page itself is one
   wc.on('render-process-gone', (_event, details) => close(`crashed (${details.reason})`));
-  wc.on('destroyed', () => close('closed itself'));
+  wc.on('destroyed', () => { close('closed itself'); giveBack(seal); });
 
   const guarded = () => {
     const now = wc.isDestroyed() ? 0 : wc.getOSProcessId();
@@ -338,7 +348,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   const ready = new Promise((resolve, reject) => {
     failReady = reject;
     loadTimer = setTimeout(() => close('did not load in time'), LIMITS.load);
-    sealedSession(ses, html).then(() => { if (state === 'loading') return wc.loadURL(PAGE); }).then(() => {
+    seal.ready.then(() => { if (state === 'loading') { seal.html = html; return wc.loadURL(PAGE); } }).then(() => {
       if (state !== 'loading') return;
       clearTimeout(loadTimer);
       state = 'ready';

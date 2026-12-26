@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const net = require('node:net');
 const path = require('node:path');
+const { spawnSync } = require('node:child_process');
 const paths = require('./paths.js');
 const { Core } = require('./core.js');
 const { OpenAI } = require('./ai.js');
@@ -107,15 +108,18 @@ const alive = (socket) => new Promise((ok) => {
   s.on('connect', () => { s.destroy(); ok(true); });
   s.on('error', () => ok(false));
 });
+// What a process was started with. A Mac has no /proc.
+function nameOf(pid) {
+  try { return fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'); } catch { if (fs.existsSync('/proc/self')) return ''; }
+  return spawnSync('ps', ['-o', 'command=', '-p', String(pid)], { encoding: 'utf8' }).stdout || '';
+}
 function lock(file) {
   for (let turn = 0; turn < 2; turn++) {
     try { fs.writeFileSync(file, String(process.pid), { flag: 'wx', mode: 0o600 }); return true; } catch (err) { if (err.code !== 'EEXIST') throw err; }
     const pid = Number(fs.readFileSync(file, 'utf8'));
     if (pid && pid !== process.pid) {
       // The number may have been given to another program since, so its name counts too.
-      try { if (/serve\.js/.test(fs.readFileSync(`/proc/${pid}/cmdline`, 'utf8'))) return false; } catch {
-        if (!fs.existsSync('/proc')) try { process.kill(pid, 0); return false; } catch { /* gone */ }
-      }
+      if (/serve\.js/.test(nameOf(pid))) return false;
     }
     fs.rmSync(file, { force: true });
   }
@@ -123,6 +127,8 @@ function lock(file) {
 }
 
 async function serve({ socket = paths.socket(), dir = paths.world(), ai = new OpenAI(), ...rest } = {}) {
+  // The system cuts off a longer path, on a Mac after 103 bytes and on Linux after 107.
+  if (Buffer.byteLength(socket) > 103) throw Object.assign(new Error('The path of the socket is too long'), { code: 'socket-path-too-long' });
   paths.privateFolder(path.dirname(socket));
   if (await alive(socket) || !lock(`${socket}.lock`)) return null;
   fs.rmSync(socket, { force: true });
@@ -149,6 +155,8 @@ async function main() {
   if (!running) { log('another core is already running'); return; }
   const stop = async () => { await running.stop(); process.exit(0); };
   running.core.onStop = stop;
+  // Started by a client and not by the system: nobody else ends it, and after an update it would go on being the old one.
+  if (process.env.LOOMOS_ON_DEMAND) running.core.onAlone = stop;
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
   process.on('uncaughtException', (err) => { running.core.logFault(err); });

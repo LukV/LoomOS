@@ -65,7 +65,7 @@ class Core {
     this.checker.parted(client);
     if (this.voice === client) this.stopVoice();
     if (this.open?.by === client) this.closeApp({ why: 'screen-gone' });
-    if (!this.clients.size && this.talk) this.alone = setTimeout(() => this.leave(), LEFT_ALONE).unref();
+    if (!this.clients.size && this.talk) this.alone = setTimeout(() => { this.leave(); this.onAlone?.(); }, LEFT_ALONE).unref();
   }
   screen() { return [...this.clients].find((c) => c.can.has('apps')); }
   hasScreen() { return Boolean(this.screen()); }
@@ -184,7 +184,7 @@ class Core {
       if (mine.abort.signal.aborted) return;
       this.logFault(err);
       this.emit('made', { ok: false, app: job.app, code: err.code || 'not-made' });
-      this.talk.news('(LoomOS) Making it did not work out. Nothing was made or changed. Say so plainly, in one sentence.');
+      this.talk.news(`(LoomOS) Making it did not work out. ${err.code === 'not-kept' ? err.message : 'Nothing was made or changed.'} Say so plainly, in one sentence.`);
     });
   }
   stopMaking() {
@@ -322,7 +322,7 @@ class Core {
       err.code = await this.reason(err.code);
       if (speaksFirst) this.giveUpOpening(talk, err.code);
       // The voice cannot come back by itself, so the core says so once and keeps trying (C26).
-      else if (['unreachable', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);
+      else if (['unreachable', 'clock', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);
       throw err;
     }
   }

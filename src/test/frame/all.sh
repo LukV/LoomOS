@@ -6,5 +6,6 @@ one hostile.js 'part 1' & one hostile.js 'part 2'; wait
 one seal.js '' & one limits.js ''; wait
 one unseen.js 'part 1' & one unseen.js 'part 2'; wait
 one shelf.js ''
+one leak.js ''
 [ ! -e "$logs/bad" ] || bad=1
 rm -r "$logs"; exit $bad

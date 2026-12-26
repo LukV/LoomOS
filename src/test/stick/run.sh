@@ -62,7 +62,10 @@ sleep 45; drawn "$way-first"; ok $? "there is a picture on the screen, after $((
 if [ "$way" = uefi ]; then
   hmp 'sendkey ctrl-alt-f2 200'; sleep 40; picture text-1
   type_ status; sleep 15; picture text-2
-  type_ passphrase; sleep 4; type_ 'eight or more'; sleep 4; type_ 'eight or more'; sleep 60; picture text-3-locked
+  type_ passphrase; sleep 4; type_ 'eight or more'; sleep 4; type_ 'eight or more'
+  # Without KVM and on a busy machine the slow lock takes minutes, so wait for its end and not for a time.
+  for _ in $(seq "$WAIT"); do grep -aqE 'loomos-seal' "$out/$way-first.log" && grep -a -A999 'loomos-seal' "$out/$way-first.log" | grep -aqE 'sudo.*session closed' && break; sleep 1; done
+  sleep 5; picture text-3-locked
 fi
 off; ok $? "the power button turns it off"
 sfdisk -d "$work/stick.img" 2>/dev/null | grep -o 'name=.*' | tr '\n' ' ' | grep -q 'loomos-world'; ok $? "her world has its own partition on the stick"

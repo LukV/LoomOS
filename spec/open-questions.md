@@ -117,3 +117,41 @@ What was unclear while building, what was chosen, and how to change it.
 | J5 | Where her words stand while an app is open | At the top, because apps put theirs below the circle. With Us open in the strip at the bottom that it leaves free | `.app` and `.us` in `app/scene.html` |
 | J6 | Does the way out key end the conversation, as `leave` does (Q3)? | Yes, for the terminal too. Otherwise starting again within a minute would go on without a greeting | `before-quit` in `app/main.js` |
 | J7 | Us may show four things (A39), but the state of the stick is one more | One row under "This computer", only on a stick. `status` in the terminal shows the same (A40) | `STICK` in `app/us/us.js` and `terminal/loom.js` |
+
+## Who she is
+
+| # | Unclear | Chosen | To change |
+|---|---|---|---|
+| P1 | What she says when an app opens, closes or is put back, or the icons appear | Nothing. They see it, and the light says it better. Code makes her answer when nothing can be seen, when something did not work, or when they said something else | `SEEN` in `core/tools.js`, `happened` and `answer` in `core/her.js` |
+| P2 | "Shall I keep this?", when an app is already kept from the moment it is shown (W6) | She asks it once, after a new app is closed for the first time. No answer means it stays. After a no she still asks whether they are sure, because forgetting cannot be undone (W2) | `fresh` in `core/core.js`, `ASK_KEEP` in `core/tools.js` |
+| P3 | C15 wants to hear what the offer comes from, C6 no repeating | Two or three words of her own, never a quote: "All that hurry." | `MAKING SOMETHING` in `core/character.js` |
+| P4 | What she says to "mm" or "..." | Nothing | `MURMUR` in `core/her.js` |
+| P5 | When a spelling that was heard counts as confirmed (C28) | When they spelled it out, or spoke again after she had asked something. The word of the model alone is not enough | `settle_name` in `core/tools.js` |
+| P6 | A hurtful name that someone insists on | She turns it down once and then takes it, as C12 says. There is no exception for insults | C12 in `spec/character.md` |
+| P7 | In the visitor checks the pages of the apps are a stand-in, because making them is dear and checked elsewhere | The visitor is told in words what the light does | `STUB` in `test/visitors/visit.js` |
+
+## The walls and the screen
+
+| # | Unclear | Chosen | To change |
+|---|---|---|---|
+| W1 | Her words behind an app that paints everything. Her words and the field to type in lie on her own page, under the app. The maker is told to leave the page transparent (A20), but nothing enforces it, so over a solid page her words cannot be read while there is no voice. | nothing yet. Best is to let the shelf, which is always on top, show them: `src/app/shelf/`, `src/app/words.js`. Needed before a reader or a game. |  |
+| W2 | Which page is to blame when her light is slow. All pages share one graphics process. | an unseen copy that is being checked is blamed first, the app in use only after it is gone. The limit follows how fast her light was before the app came. | `lightWatch` in `src/app/frame.js` |
+| W3 | Keys that arrive after the page changed. Half of a password could end up in the field that goes to her. | what is typed on without a pause of 1.5 seconds after LoomOS itself changed the page is dropped. | `PAUSE` in `src/app/main.js` and `src/app/words.js` |
+| W4 | A look in which she cannot be seen. L12 to L14 say nothing about it. | when the light barely differs from the room, or the lines are a few hairs, those values come from Clay, and the room too if that is not enough. The end of `clean` in `src/core/look.js`. |  |
+| W5 | One text colour does not read on Clay at every hour.  | behind the column of text in Us lies a soft shade, only as strong as 4.5 to 1 needs. | `ENOUGH` and `EDGE` in `src/app/us/us.js` |
+| W6 | Words while the icons are there. Both wanted the lower half. | the words stand at the top, as they do over an app, and the icons come after her light has moved up (0.4 seconds). | `src/app/scene.html`, `src/app/shelf/shelf.css` |
+| W7 | `checked: passed` in a packed world is believed. Someone can write it in by hand. | the seal is the wall, not the check: the page gets the same frame as any other. Checking again after unpacking would take a key and money. | `src/core/apps.js` |
+| W8 | How deep data may go. Written with indents, 6 KB of lists inside lists became 18 MB. | at most 100 inside each other. | `DEEPEST` in `src/core/apps.js` |
+
+## The machine
+
+| # | Unclear | Chosen | To change |
+|---|---|---|---|
+| X1 | How the key gets in, when it is 160 characters and cannot be pasted on the screen of LoomOS | Pasted once from the person's own desktop: `sudo -iu loom loom key`. The same way for a voice they already have. On the stick there is no other desktop, so there it has to be typed | README. For the stick: let `loomos.txt` hold a key that is taken over and wiped at the first start |
+| X2 | What goes along of a conversation that lasts for hours | The last 100,000 characters, some hours of talking. Before, everything went along, until the service would refuse it for good | `LONGEST` in `core/her.js` |
+| X3 | When a core ends that no system looks after, as on a Mac | A minute after the last client is gone. Otherwise it would stay, and be the old one after an update | `LOOMOS_ON_DEMAND` in `core/client.js` |
+| X4 | A full disk while she is in use | She says that it could not be kept, and why, and goes on. What an app kept waits in memory and is tried again every five seconds | `unkept` in `core/world.js`, `flush` in `core/apps.js` |
+| X5 | The file system of the stick needs more than its journal to be mended | It is mended with every question answered yes. She then says which files are missing (W7). Before, she started without her world | `loomos-world` |
+| X6 | A key beside the encrypted partition that does not fit | When a passphrase exists, the power went while it was being set: the passphrase is asked and the key removed. Otherwise the partition is called damaged and left alone | `loomos-world` |
+| X7 | Two lights of the same user at once | Both show her and both work, only one carries the voice. The other says nothing about it | `startVoice` in `core/core.js` |
+| X8 | How far back the text view shows | The last 600 pieces, about a few hundred lines. With 3000 the page took over 250 MB in a long day | `MOST` in `app/view.js` |

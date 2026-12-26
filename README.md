@@ -15,8 +15,18 @@ On your computer she keeps only names, her apps with the words that led to them,
     tar xzf dist/loomos-0.4.0.tar.gz && cd loomos-0.4.0
     sudo ./install.sh
 
-Log out, choose the user **LoomOS**, log in. It adds `/opt/loomos`, a user `loom`, an entry on the login screen and a few
+Log out, choose the user **LoomOS**, log in. It needs the internet and about 1 GB of room. When something stops it, it says
+what, and you can run it again. It adds `/opt/loomos`, a user `loom`, an entry on the login screen and a few
 Ubuntu packages. It does not touch partitions, the boot loader or any other user.
+
+She needs a [key from OpenAI](https://platform.openai.com/api-keys), once. She asks for it, but it is long, so paste it from your own
+desktop before you log in:
+
+    sudo -iu loom loom key                        # paste it and press Enter. It is not shown
+
+Without anything else she gets a voice of her own the first time. If you already made one that you like, give its id, once:
+
+    sudo -iu loom loom voice <id>
 
 - **Update:** run the newer `install.sh`. The LoomOS before it is kept.
 - **When it does not start:** after two tries you get her in text by herself. Or log in as `loom` on a text screen
@@ -36,9 +46,13 @@ Leaving her turns the computer off. Hold Esc while starting for a text only or a
 
     cd src
     npm install && npm start      # in a window. npm run kiosk for the full screen
+    npm run loom key              # paste the key here, and also: npm run loom voice <id>
+
+This needs [Node](https://nodejs.org) 18 or newer. The first start fetches Electron, about 120 MB. The Mac asks once whether the microphone may be used, and may name your terminal or Electron
+instead of LoomOS. If you said no: System Settings, Privacy & Security, Microphone.
 
 To bring her along, type `pack` in the terminal on the old computer. That makes one file, `her.loom`, locked with a passphrase.
-On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that file, and then `key`, because the key does not move with her.
+On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that file. The key does not move with her.
 
 ## Keys
 

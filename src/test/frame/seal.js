@@ -239,4 +239,14 @@ test('a breathing app breathes, pauses, resumes and stops', async () => {
   assert.deepEqual(log.problems, []); assert.equal(log.end, 'stopped');
 });
 
+test('an app never has the keyboard, also not for a moment while it loads', async () => {
+  const { shell } = it;
+  shell.focus(); shell.webContents.focus(); await sleep(200);
+  let lost = 0;
+  const look = setInterval(() => { if (!shell.webContents.isFocused()) lost += 1; }, 1);
+  for (let i = 0; i < 5; i++) { const { frame } = launch('keys', page('')); await frame.ready; await sleep(50); frame.close(); await sleep(50); }
+  clearInterval(look);
+  assert.equal(lost, 0, `the keyboard was elsewhere in ${lost} looks`);
+});
+
 run();

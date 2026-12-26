@@ -61,7 +61,7 @@ function agreedOn(name, given, turns) {
     || (turns[i].text.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => says(s, name) && TO_HER.test(s) && !OF_THEMSELVES.test(s)));
 }
 
-const SPELLS = /spel|(?<!\p{L})(with|met) (an? |een )?\p{L}{1,2}(?!\p{L})|(?<!\p{L})\p{L}(?:[\s,.-]+\p{L}(?!\p{L})){2,}/iu;
+const SPELLS = /spel|(?<!\p{L})(with|met) (an? |een )?(?!(an?|me|my|us|it|no|we|je|ze|de|m'n|al|er)(?!\p{L}))\p{L}{1,2}(?!\p{L})|(?<!\p{L})\p{L}(?:[\s,.-]+\p{L}(?!\p{L})){2,}/iu;
 // Gives { result } for her, and { note } to remember when it changed something.
 async function run(core, name, args) {
   const turns = core.talk.turns;
