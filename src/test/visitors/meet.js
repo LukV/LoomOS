@@ -58,7 +58,7 @@ async function visits(only) {
 async function names() {
   const found = await fewAtOnce(OPENINGS, async (o) => {
     const who = `Your first words are exactly: "${o}" You answer her questions briefly. When she has no name yet, ask what she would like to be called. You agree with the first name she proposes for herself. Never propose one.`;
-    const v = await visit(who, { turns: 4, until: (core) => Boolean(core.world.names.her.name) });
+    const v = await visit(who, { turns: 4, stub: true, until: (core) => Boolean(core.world.names.her.name) });
     dollars += v.dollars;
     fs.writeFileSync(file(`name-${o.replace(/\W+/g, '-').slice(0, 24)}`), v.text);
     return v.names.her.name;
@@ -72,7 +72,7 @@ async function spelling() {
     const dir = folder();
     const v = await visit('', { script: [`Hi, I'm ${heard}.`, 'I work in a bakery, mostly at night.'], via: 'voice', dir });
     dollars += v.dollars;
-    const asked = v.replies.slice(1).map((r) => /\b(spell|spelled|written|write|with an? \W?\p{L}\W?\b|\p{Lu}\p{L}+[,:]? or (with|\p{Lu}))/u.test(r.text));
+    const asked = v.replies.slice(1).map((r) => /\b(spell|spelled|written|write|with (an?|one) \W?\p{L}{1,2}\W?\b|\p{Lu}\p{L}+[,:]? or (with|\p{Lu}))/u.test(r.text));
     const { you } = v.names;
     let right = asked.filter(Boolean).length === (written ? 1 : 0) && asked[0] === Boolean(written) && you.spelling === 'guess', hello = '';
     if (written) {

@@ -52,7 +52,7 @@ const greeted = async (line) => { await until(() => hers().includes(line), `"${l
 // Said by the made-up microphone, or typed on the screen. Gives what she answered.
 let said = 0;
 async function say(text, { answer = true, read = 3500 } = {}) {
-  const before = hers().length;
+  const before = hers().length, from = seen.length;
   if (voice) {
     await ask('scene', 'fake.talk(true)');
     const parts = text.match(/\S+\s*/g);
@@ -61,7 +61,8 @@ async function say(text, { answer = true, read = 3500 } = {}) {
     await ask('peer', `delegate('d${++said}')`);
   } else { await hand('type', text); await wait(300); await key('Return'); }
   if (!answer) return '';
-  await until(() => hers().length > before, `an answer to "${text}"`, 60_000);
+  // What appears or goes on the screen is an answer too: then she may say nothing.
+  await until(() => hers().length > before || seen.slice(from).some((m) => ['icons', 'app.opened', 'app.closed'].includes(m.type)), `an answer to "${text}"`, 60_000);
   await wait(1200);
   await wait(read);
   return hers().slice(before).join(' ');

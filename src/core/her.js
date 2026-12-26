@@ -20,6 +20,7 @@ const REPLY = {
   },
 };
 
+const MURMUR = /^[\s\p{P}]*(m+|h+m+)?[\s\p{P}]*$/iu;       // a sign that they listen, or that they are thinking
 const count = (s) => (s.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) || []).length;
 const questions = (s) => (s.match(/\?+/g) || []).length;
 
@@ -214,7 +215,7 @@ class Talk {
     const last = this.turns.findLast((t) => t.who === 'you');
     const input = [...this.history];
     const instructions = `${C.CHARACTER}\n\n${this.now(last?.via === 'voice')}${hands ? `\n\n${C.HANDS}` : ''}`;
-    let corrected = 0, seen = false;
+    let corrected = 0, seen = this.history.at(-1)?.role === 'user' && MURMUR.test(last?.text || '');
     for (let step = 0; step < MOST_STEPS; step++) {
       const r = await this.core.ai.converse({
         instructions, input, schema: REPLY, signal, tools: step < MOST_STEPS - 2 && corrected < 1 ? TOOLS : [],

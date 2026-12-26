@@ -7,17 +7,16 @@ const ask = require('./ask.js');
 const AFTER = [
   [/^Their name is kept/, "Noor. I don't have a name yet, myself."],
   [/^Your name is kept/, 'Fenna. Yes. That sounds like someone.'],
-  [/^You are offering/, "You've been rushing all day. Shall I make something that breathes slowly with you?"],
-  [/^You started making/, "I'm starting on it."],
-  [/^You started on a new version/, "I'll make it slower."],
-  [/is back at version/, "It's back the way it was."],
-  [/^The icons are on/, 'Here they are.'],
+  [/^You are offering/, 'All that hurry. I want to make you something to breathe with. May I?'],
+  [/^You started making/, 'Give me a second.'],
+  [/^You started on a new version/, 'One moment.'],
+  [/is back at version|^The icons are on/, ''],       // they see it
 ];
 module.exports = class extends FakeAI {
   constructor() {
     super({ answer: (request, last) => {
       const line = last.type === 'function_call_output' && AFTER.find(([result]) => result.test(last.output))?.[1];
-      return line ? { say: line } : answer(request, last);
+      return typeof line === 'string' ? { say: line } : answer(request, last);
     } });
   }
   async openVoice(request) {
