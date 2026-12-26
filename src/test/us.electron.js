@@ -78,8 +78,10 @@ async function run() {
   };
   // L12: the text against the pixels of the room it stands on, everywhere in the column where text can be, at every hour.
   // And there is no text outside that column.
-  const inColumn = () => js(`(() => { const k = document.getElementById('know').getBoundingClientRect();
-    return [...document.querySelectorAll('#page h1, #page h2, #page p, #page li, #page summary, #page pre, #page button')].map((e) => e.getBoundingClientRect()).every((r) => !r.width || (r.left >= k.left - 24 && r.right <= k.right + 24)); })()`);
+  // The letters themselves, not the invisible edge of a button around them, within the part that reads() measures.
+  const beside = () => js(`(() => { const k = document.getElementById('know').getBoundingClientRect(), walk = document.createTreeWalker(document.getElementById('page'), NodeFilter.SHOW_TEXT), out = [], part = document.createRange();
+    for (let n; (n = walk.nextNode());) { part.selectNodeContents(n); if ([...part.getClientRects()].some((r) => r.width && (r.left < k.left - 8 || r.right > k.right + 8))) out.push(n.textContent.trim().slice(0, 60)); }
+    return out.filter(Boolean); })()`);
   const reads = () => js(`(() => {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
     const cv = document.getElementById('room'), g = cv.getContext('2d'), k = document.getElementById('know').getBoundingClientRect(), px = g.getImageData(k.left - 8, 0, k.width + 16, cv.height - 100).data;
@@ -173,7 +175,7 @@ async function run() {
       for (const hour of [0, 6, 9, 12, 15, 17, 18.5, 20, 23]) {
         await open({ hour });
         const r = await reads();
-        assert.ok(await inColumn(), `${name}: text beside the column that was measured`);
+        assert.deepEqual(await beside(), [], `${name}: text beside the column that was measured`);
         assert.ok(r >= 4.5, `${name} at ${hour}: ${r}`);
         least = Math.min(least, r);
         if ((name === 'clay' && [12, 17, 23].includes(hour)) || (hour === 20 && name !== 'broken')) { await picture(`us-${name}-${hour}`); if (name === 'white') await picture('us-white-below', 9999); }
