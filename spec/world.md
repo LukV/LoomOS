@@ -67,6 +67,8 @@ Decided: the whole experience is personal, changes when you ask, and moves with 
 - **W22** The voice `id` may stop working after a move to another account. Then she is made again from the description. She may
   sound different, and she says so. OpenAI's guide does not say whether a described voice works outside the project that made it, so
   this has to be tried. No real `id` goes into the public code.
+- **W23** She never speaks with another voice than her own without a word about it. While it is being made, or when that fails and she
+  borrows a ready-made one, the screen says so.
 
 **In the first release candidate:** W18, W20 to W22, and packing and unpacking both. A voice you already have can be set in the terminal by
 its `id`. Changing the look by asking (W19) comes right after.

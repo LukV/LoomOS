@@ -88,13 +88,16 @@ async function main() {
     assert.equal(turns().filter((x) => x === 'I am Noor.').length, 1);
     assert.equal(await muted(), false);
   });
-  await check('tools: a delegation keeps the name, and she gets the sentence to say', async () => {
-    await js(peer, `hear('call me Noor'); delegate('d1')`);
-    const all = await until(async () => { const g = await got(); return g.some((m) => m.type === 'session.commentary.append') && g; }, 'the answer');
-    assert.equal(all.find((m) => m.delegation_id === 'd1').content, '');       // no "one moment"
-    assert.equal(all.find((m) => m.type === 'session.commentary.append').content, 'Done.');
-    assert.equal(running.core.world.names.you.name, 'Noor');
+  await check('a name is written down behind her, without a word to her about it', async () => {
+    await js(peer, `hear('call me Noor')`);
+    await until(() => running.core.world.names.you.name === 'Noor', 'the name');
     assert.equal(running.core.world.names.you.spelling, 'guess');
+    assert.ok(!(await got()).some((m) => m.type === 'session.commentary.append'));
+  });
+  await check('tools: a delegation is carried out, without "one moment"', async () => {
+    await js(peer, `hear('what do you know about me'); delegate('d1')`);
+    await until(async () => (await got()).some((m) => m.delegation_id === 'd1' && m.content), 'the answer');
+    assert.equal((await got()).find((m) => m.delegation_id === 'd1').content, '');
   });
   await check('"mm, right" while she talks does not stop her', async () => {
     js(peer, `say('This is a longer sentence that goes on for a while, so that there is time.')`);

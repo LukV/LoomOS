@@ -1,6 +1,6 @@
 {
   "name": "loomos",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "LoomOS release candidate 1",
   "private": true,
   "main": "app/main.js",

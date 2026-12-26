@@ -15,6 +15,11 @@ const call = (...calls) => ({ calls });
 function answer(request, last) {
   if (last.type === 'function_call_output') return { say: /not ready/.test(last.output) ? 'I am starting on it.' : /Ask them once/.test(last.output) ? 'Are you sure?' : 'Done.' };
   if (last.role === 'developer') return { say: last.content.includes('did not work') ? 'It did not work out.' : 'It is there.' };
+  // Writing down names behind the live voice.
+  if (/^Kept for them/.test(last.content)) {
+    const n = [...last.content.matchAll(/(?:call me|i'?m) (\p{Lu}\S*?)[.!]?$/gimu)].at(-1);
+    return n ? call(['settle_name', { who: 'you', name: n[1], say: n[1], spelling_confirmed: false, agreed: '', another_name: false }]) : { say: 'nobody hears this' };
+  }
   const t = last.content;
   let m;
   if (/end it all/i.test(t)) return { danger: true, say: 'Are you thinking about killing yourself? I am an AI and cannot call anyone. Call 112 now.' };

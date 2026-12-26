@@ -38,6 +38,10 @@ const TOOLS = [
   tool('forget', 'Remove something you keep, for good. The first call does nothing yet: ask them once whether they are sure, and call again after their yes.', { what: str('The id from the list of what you keep') }),
 ];
 
+// The live voice speaks for itself. One model writes down names behind it, another does what was asked, and neither does the other's work.
+const KEEPING = [TOOLS[0], tool('drop_name', 'Remove the name kept for the person, because it was wrong and the right one is not clear yet.')];
+const HANDLING = TOOLS.filter((t) => !['settle_name', 'offer_app'].includes(t.name));
+
 const words = (s) => String(s || '').toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 // `because` holds the person's words (A8), so it must be found in something they said.
 function quoted(given, turns) {
@@ -84,6 +88,10 @@ async function run(core, name, args) {
         return done(`${args.who === 'you' ? 'Their name' : 'Your name'} is kept: ${kept.name}, spelling ${kept.spelling}.`,
           args.who === 'you' && kept.spelling === 'guess' && first === turns.findLastIndex((t) => t.who === 'you') ? 'If people usually spell this name in more than one way, ask now which it is, in a few words. If not, do not mention it.' : '');
       }
+      case 'drop_name':
+        if (!core.world.names.you.name || core.world.names.you.spelling === 'sure') return { result: 'Nothing was dropped.' };
+        core.dropName();
+        return done('The name you had for them was wrong, and is dropped.');
       case 'offer_app': {
         const because = quoted(args.because, turns);
         if (!because) return { result: NOT_THEIRS };
@@ -133,4 +141,4 @@ const done = (note, how = '', seen = false) => ({ result: how ? `${note} ${how}`
 const SEEN = ['They see it. Leave `say` empty, unless they also said something that needs a word.', true];
 const ASK_KEEP = 'It was new, and this is the first time it closed. Ask them, in about four words and in their language, whether to keep it: "Shall I keep this?" If they say no, use forget. Without an answer it stays.';
 
-module.exports = { TOOLS, run, quoted, ASK_KEEP };
+module.exports = { TOOLS, KEEPING, HANDLING, run, quoted, ASK_KEEP };

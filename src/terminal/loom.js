@@ -130,7 +130,7 @@ const COMMANDS = [
   }],
   [/^status$/i, async () => {
     const s = await core.ask('status');
-    note([`LoomOS ${s.version}. World: ${s.world}. Key: ${s.key ? 'there is one' : 'none'}. Voice: ${s.voice ? 'on' : 'off'}. Screen: ${s.screen ? 'yes' : 'no'}.`,
+    note([`LoomOS ${s.version}. World: ${s.world}. Key: ${s.key ? 'there is one' : 'none'}. Voice: ${s.voice ? 'on' : 'off'}, ${s.ownVoice ? 'her own' : 'not her own yet'}. Screen: ${s.screen ? 'yes' : 'no'}.`,
       ...(STICK[s.system.stick] ? [STICK[s.system.stick]] : []),
       s.system.internet === null ? 'Internet: not known.' : `Internet: ${s.system.internet ? 'yes' : 'no'}.`,
       `Sent since LoomOS started: ${s.sent.requests} times, ${size(s.sent.bytes)}${s.sent.last ? `, last to ${s.sent.last.to}: ${s.sent.last.what}` : ''}.`].join('\n'));

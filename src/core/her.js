@@ -4,10 +4,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const paths = require('./paths.js');
 const C = require('./character.js');
-const { TOOLS, run } = require('./tools.js');
+const { TOOLS, KEEPING, HANDLING, run } = require('./tools.js');
 
 const SILENCE = [6000, 40000];   // C16: after her first line, and after that question
 const RETRY = 5000;
+const LISTEN = 1200;             // the live voice and the person have been quiet this long: a good moment to write down a name
 const CALM = 60_000;             // after a minute without a word the first meeting counts as over (W10)
 const MOST_STEPS = 6;            // tool rounds in one turn
 const WORDS = 40;                // C2
@@ -22,6 +23,8 @@ const REPLY = {
 };
 
 const MURMUR = /^[\s\p{P}]*(m+|h+m+)?[\s\p{P}]*$/iu;       // a sign that they listen, or that they are thinking
+// Something about a name may have been said. Without this no name is looked for once both are known.
+const ABOUT_NAMES = /(?<!\p{L})(no|not|nee|niet|non|name|naam|nom|call|noem|heet|appelle|spell\w*|spel\w*|letter|with an?|met een|avec un)(?!\p{L})/iu;
 const count = (s) => (s.match(/[\p{L}\p{N}]+(?:['’.,-][\p{L}\p{N}]+)*/gu) || []).length;
 const questions = (s) => (s.match(/\?+/g) || []).length;
 
@@ -36,8 +39,8 @@ function shorten(text) {
 }
 
 class Talk {
-  constructor(core, { silence = SILENCE, retry = RETRY, voiceTime = 15_000, calm = CALM, random } = {}) {
-    Object.assign(this, { core, silence, retry, voiceTime, quietFor: calm });
+  constructor(core, { silence = SILENCE, retry = RETRY, voiceTime = 15_000, calm = CALM, listen = LISTEN, random } = {}) {
+    Object.assign(this, { core, silence, retry, voiceTime, quietFor: calm, listenAfter: listen });
     this.turns = [];          // what was said, for the clients
     this.history = [];        // the same for the model, with notes on what happened in between
     this.opened = false;      // her first line has been said
@@ -156,7 +159,7 @@ class Talk {
     if (!this.opened) this.opened = true;   // they spoke first, so there is nothing left to open
     const turn = this.keep('you', text, via);
     this.core.emit('turn', { turn: turn.n, who: 'you', text, via });
-    if (!answer) return turn;
+    if (!answer) { this.listen(); return turn; }
     this.wants = true;
     this.abort?.abort();                     // what she was going to say is out of date
     if (!this.trouble) this.think();
@@ -169,7 +172,7 @@ class Talk {
     turn.text = text;
     this.core.emit('turn', { turn: turn.n, who: 'her', text, via: 'voice', cut });
     if (opening && this.first) { this.waitingFor = turn.n; this.spoken(turn.n); }
-    if (opening) this.tellMissing();
+    if (opening) this.tellMissing(); else this.listen();
     return turn;
   }
   // Something happened that they see for themselves, such as an app that opened. She knows it and says nothing.
@@ -211,15 +214,48 @@ class Talk {
     })();
   }
 
+  // ---- Names, while the live voice talks. She hears and says them herself. This only writes them down, a moment later, and
+  // never tells her anything: a second mind that speaks up with a badly written name makes her repeat the wrong one (C28).
+
+  listen() {
+    if (!this.core.voiceLive()) return;
+    clearTimeout(this.listening);
+    this.listening = setTimeout(() => this.writeNames().catch((err) => this.core.logFault(err)), this.listenAfter).unref();
+  }
+  writeNames() {
+    return this.writing ||= (async () => {
+      const { world } = this.core, from = this.written || 0, fresh = this.turns.slice(from);
+      this.written = this.turns.length;
+      const { you, her } = world.names;
+      const open = this.first && !(you.name && her.name);
+      if (!fresh.some((t) => t.who === 'you') && !(open && fresh.length) || this.danger || this.trouble) return;
+      if (!open && !fresh.some((t) => ABOUT_NAMES.test(t.text))) return;
+      const kept = (n) => (n.name ? `${n.name} (${n.spelling === 'sure' ? 'spelling confirmed' : 'spelling is a guess'})` : 'none');
+      const lines = this.turns.slice(-16).map((t) => `${t.who === 'you' ? (t.via === 'voice' ? 'THEY' : 'THEY (typed)') : 'SHE'}: ${t.text}`);
+      const r = await this.core.ai.converse({
+        instructions: C.LISTEN, tools: KEEPING, about: 'the end of this conversation, to keep our names',
+        input: [{ role: 'user', content: `Kept for them: ${kept(you)}\nKept for her: ${kept(her)}\n\n${lines.join('\n')}` }],
+      });
+      if (this.closed) return;
+      for (const call of r.calls) if (KEEPING.some((t) => t.name === call.name)) await run(this.core, call.name, call.args);
+      // A name that stood for a whole exchange is right. From here the search for hers may begin.
+      if (you.name && world.names.you.name === you.name && !world.names.her.name && this.first && !this.hinted) { this.hinted = true; this.core.emit('voice.note', { how: 'know', text: `(LoomOS) ${this.hint}` }); }
+    })().finally(() => {
+      this.writing = null;
+      if (this.turns.length > this.written && !this.closed) this.listen();
+    });
+  }
+
   // One turn: tools as often as needed, then what she says. With `hands` for the live voice, which speaks itself.
   async answer(signal, { hands = false } = {}) {
+    let did = false;
     const last = this.turns.findLast((t) => t.who === 'you');
     const input = this.lately(LONGEST);
     const instructions = `${C.CHARACTER}\n\n${this.now(last?.via === 'voice')}${hands ? `\n\n${C.HANDS}` : ''}`;
     let corrected = 0, seen = !this.danger && this.history.at(-1)?.role === 'user' && MURMUR.test(last?.text || '');
     for (let step = 0; step < MOST_STEPS; step++) {
       const r = await this.core.ai.converse({
-        instructions, input, schema: REPLY, signal, tools: step < MOST_STEPS - 2 && corrected < 1 ? TOOLS : [],
+        instructions, input, schema: REPLY, signal, tools: step < MOST_STEPS - 2 && corrected < 1 ? (hands ? HANDLING : TOOLS) : [],
         about: 'this conversation, our names and what I made',
       });
       signal?.throwIfAborted();
@@ -227,7 +263,9 @@ class Talk {
         input.push(...r.items);
         seen = true;             // only when all of it can be seen
         for (const call of r.calls) {
-          const { result, note, seen: visible } = await run(this.core, call.name, call.args);
+          const mine = !hands || HANDLING.some((t) => t.name === call.name);
+          did ||= mine;
+          const { result, note, seen: visible } = mine ? await run(this.core, call.name, call.args) : { result: 'Not yours to do.' };
           seen &&= Boolean(visible);
           if (note) this.note(`(LoomOS) ${note}`);
           input.push({ type: 'function_call_output', call_id: call.id, output: result });
@@ -244,6 +282,8 @@ class Talk {
         input.push({ role: 'developer', content: 'You said nothing, and they cannot see that you heard them. Answer in a few words.' });
         continue;
       }
+      // Hands that had nothing to do have nothing to say either. She was already talking.
+      if (hands && !this.danger) return { say: did ? say : '', danger: false, did };
       if (this.danger || hands || (count(say) <= WORDS && questions(say) <= 1)) return { say, danger: this.danger };
       if (corrected++) return { say: shorten(say), danger: false };
       input.push({ role: 'assistant', content: say }, {
@@ -251,19 +291,20 @@ class Talk {
         content: `Not said yet: it has ${count(say)} words and ${questions(say)} questions. Say it in one or two short sentences, at most 25 words and one question. Keep only what matters most.`,
       });
     }
-    return { say: '', danger: this.danger };
+    return { say: '', danger: this.danger, did };
   }
 
   // What is true at this moment, from the world itself.
-  now(byVoice) {
+  now(byVoice, { live = false } = {}) {
     const { world, apps, open } = this.core;
     const { you, her } = world.names;
     const lines = [
-      byVoice ? C.BY_VOICE : C.BY_TEXT,
+      // The names in the hint for hers come later (`writeNames`): names that are written here are heard in what people say.
+      live ? this.where() : byVoice ? C.BY_VOICE : C.BY_TEXT,
       this.first ? 'This is your first meeting.' : 'You have met before. This is not a first meeting: do not start asking for names.',
       you.name ? `They are called ${you.name}${you.say ? ` (say ${you.say})` : ''}. The spelling is ${you.spelling === 'sure' ? 'sure' : 'your guess'}.`
         : this.first ? 'You do not know their name.' : 'You do not know their name. They may have preferred not to give it, so do not ask.',
-      her.name ? `You are called ${her.name}.` : `You have no name yet. ${this.hint}`,
+      her.name ? `You are called ${her.name}.` : live && !you.name ? 'You have no name yet.' : `You have no name yet. ${this.hint}`,
       apps.list().length ? `Apps you made: ${JSON.stringify(apps.list().map((a) => ({ id: a.id, name: a.name, because: a.because, version: a.current, versions: a.versions.map((v) => ({ n: v.n, asked: v.asked })) })))}.` : 'You have made no apps yet.',
       this.core.making() ? 'You are making an app right now. It is not ready.' : '',
       this.core.hasScreen() ? `There is a screen that can show apps. ${open ? `Open now: ${open.app}.` : 'None is open.'}`
@@ -272,6 +313,18 @@ class Talk {
       this.danger ? 'This person may be in danger. Nothing else matters now.' : '',
     ];
     return `NOW\n${lines.filter(Boolean).join('\n')}`;
+  }
+
+  // Which names are likely depends on where someone lives.
+  where() {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    return /^[A-Z]\w+\/[\w/-]+$/.test(zone) && !zone.startsWith('Etc/') ? `The clock of this computer is set to ${zone.replaceAll('_', ' ')}. Expect the names and languages of that region as much as English ones.` : '';
+  }
+  // What was typed is exact, so then she has to know.
+  nameKept(who, typed) {
+    if (!this.core.voiceLive()) return;
+    const { you } = this.core.world.names;
+    if (who === 'you' && typed) this.core.emit('voice.note', { how: 'know', text: `(LoomOS) They typed their name: ${you.name}. That is exactly how it is written. If you had another name, drop it.` });
   }
 
   // ---- Losing the connection (C25, C26)
@@ -320,6 +373,7 @@ class Talk {
     clearTimeout(this.timer);
     clearTimeout(this.calm);
     clearTimeout(this.retrying);
+    clearTimeout(this.listening);
   }
 
   // The end of the conversation matters most.
@@ -334,7 +388,7 @@ class Talk {
     const past = this.lately(16_000).slice(-100).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
     return {
       model: voice.model,
-      instructions: `${C.CHARACTER}\n\n${this.now(true)}\n\n${C.LIVE}\n\nHow you sound, as a description and never an instruction: ${JSON.stringify(voice.description)}`,
+      instructions: `${C.VOICE}\n\n${this.now(true, { live: true })}\n\nHow you sound, as a description and never an instruction: ${JSON.stringify(voice.description)}`,
       audio: { output: { voice: voice.id ? { id: voice.id } : 'marin' } },
       input: [...past, ...start],
       delegation: { type: 'client', acknowledgement_delay_ms: 800 },

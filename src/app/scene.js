@@ -8,6 +8,7 @@ const AGAIN = [1000, 5000, 15_000, 60_000];
 const player = document.getElementById('her');
 const mic = { stream: null, meter: null, raw: 0, floor: 0.004, speech: false };
 const her = { meter: null, peak: 0.12, loud: false, volume: 1, muted: false };
+const PASTE = 'To paste it, leave with Ctrl+Alt+Q. Then, in a terminal on your own desktop: sudo -iu loom loom key';
 let light, boot, starting = false, trouble = null, resting = false, need = null, tries = 0, again = 0, askedFrom = null, lastVoice = performance.now();
 
 const hour = () => { if (boot.hour !== null) return boot.hour; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
@@ -85,9 +86,11 @@ async function begin() {
       return;
     }
     light.gathering = true;
-    await live.start(mic.stream);
+    const { borrowed } = await live.start(mic.stream);
     tries = 0; trouble = null;
     if (!Words.asking) Words.hide();
+    // Never another voice without a word about it.
+    if (borrowed && !Words.asking) Words.show(boot.borrowed);
   } catch (err) {
     console.log(`voice did not start: ${err.code || err.name}`);
     if (['asleep', 'newer-world', 'older-world'].includes(err.code)) return Words.show(err.message, { stays: true });
@@ -105,6 +108,8 @@ function retry(wait = AGAIN[Math.min(tries++, AGAIN.length - 1)]) { clearTimeout
 function rest() { resting = true; live.stop(); }
 
 async function giveKey(text) {
+  // There is no browser here to copy it from, and it is far too long to type.
+  if (boot.installed && !text.includes(PASTE)) text = `${text} ${PASTE}`;
   const key = await Words.typed(text, { secret: true });
   if (!key?.trim()) return;
   try { await ask('key', { key }); if (trouble) Words.show('One moment.'); } catch (err) { giveKey(err.message); }
@@ -148,6 +153,7 @@ const EVENTS = {
     askedFrom = null;
     Words.show(text);
   },
+  'voice.making'({ text }) { if (!Words.asking) Words.show(text, { stays: true }); },
   hush() { live.exchange?.hush(); },
   thinking({ on }) {
     light.gathering = on && !live.on;

@@ -44,7 +44,7 @@ function room({ speaksFirst = false } = {}) {
   r.x = new Exchange({ speaksFirst, mute: (on) => { r.muted = on; }, ask: async (type, more = {}) => { asked.push({ type, ...more }); return type === 'voice.act' ? { say: r.say || '' } : {}; }, send: (type, more) => sent.push({ type, ...more }) });
   r.go = (ms) => { for (let i = 0; i < ms; i += 30) { r.now += 30; r.x.tick(r.now, { you: r.you, her: r.her }); } };
   r.she = (text, { stay = false } = {}) => { r.her = true; for (const w of `${text} `.match(/\S+\s*/g)) { r.x.take({ type: 'session.output_transcript.delta', delta: w, start_ms: r.now - r.x.startedAt }); r.go(240); } r.her = stay; };
-  r.they = (text) => r.x.take({ type: 'session.input_transcript.delta', delta: text });
+  r.they = (text, at) => r.x.take({ type: 'session.input_transcript.delta', delta: text, start_ms: at });
   r.of = (type) => asked.filter((a) => a.type === type);
   r.x.now = 0; r.x.take({ type: 'session.started' }); r.go(60);
   return r;
@@ -100,6 +100,15 @@ test('K25 in small: signs of listening and real interruptions, in English and Du
   assert.deepEqual(b.of('voice.said').map((s) => s.cut), [true]);
   assert.ok(!b.of('voice.said')[0].text.includes('six'));
   assert.ok(!b.muted);
+});
+
+test('words that arrive late do not cut off the answer to them', () => {
+  const r = room();
+  r.you = true; r.go(500); const at = r.now - r.x.startedAt - 400; r.you = false; r.go(300);
+  r.she('Dirk. Where', { stay: true }); r.they('Dirk.', at); r.she('does that name come from?'); r.go(1000);
+  assert.ok(!r.muted);
+  assert.equal(r.sent.length, 0);
+  assert.deepEqual(r.of('voice.said').map((s) => [s.text, s.cut]), [['Dirk. Where does that name come from?', false]]);
 });
 
 test('her own words from the loudspeaker are neither an interruption nor something you said', () => {

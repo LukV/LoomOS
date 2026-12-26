@@ -4,11 +4,12 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, protocol, net, session, powerSaveBlocker, systemPreferences } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { connect } = require('../core/client.js');
 const { CLAY } = require('../core/look.js');
-const { STORED } = require('../core/character.js');
+const { STORED, BORROWED } = require('../core/character.js');
 const { attach } = require('./apps.js');
 const { serveChecks } = require('./check.js');
 
@@ -85,7 +86,9 @@ ipcMain.handle('boot', async (event) => {
   if (!ours(event)) return null;
   let look = CLAY;                       // only until the core is there, and when her world cannot be read
   if (core.here) ({ look } = await core.ask('look').catch(() => ({ look: CLAY })));
-  return { look, stored: STORED, here: core.here, hour: hour ? Number(hour[1]) : null };
+  // Put in place by install.sh: there is a desktop beside it. On the stick there is none.
+  const installed = __dirname.startsWith('/opt/loomos/') && !fs.existsSync('/usr/local/sbin/loomos-seal');
+  return { look, stored: STORED, borrowed: BORROWED, installed, here: core.here, hour: hour ? Number(hour[1]) : null };
 });
 
 // ---- The text view (L11): the real terminal program, inside the window

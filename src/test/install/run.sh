@@ -18,8 +18,8 @@ cp "$tar" "$work/give/"
 # A next version: the same with another number. And one whose light breaks when it starts, which no installer can see.
 tar -xzf "$tar" -C "$work/give/new" --strip-components=1 --exclude='*/electron'
 for v in next broken; do cp -r "$work/give/new" "$work/give/$v"; done
-sed -i 's/"version": ".*"/"version": "0.4.1"/' "$work/give/next/package.json"
-sed -i 's/"version": ".*"/"version": "0.4.2"/' "$work/give/broken/package.json"
+sed -i 's/"version": ".*"/"version": "0.5.1"/' "$work/give/next/package.json"
+sed -i 's/"version": ".*"/"version": "0.5.2"/' "$work/give/broken/package.json"
 main="$(sed -n 's/.*"main": "\(.*\)".*/\1/p' "$work/give/broken/package.json")"
 echo "console.log('[scene] Rosa said something private'); process.exit(7);" >"$work/give/broken/$main"
 
@@ -48,6 +48,19 @@ boot k16 loomos-clean --network host
 people k16 >"$work/anna"; state k16 >"$work/before"
 in_ k16 su anna -c 'mkdir /tmp/get && cd /tmp/get && tar xzf /give/loomos-*.tar.gz'; ok $? "a normal user unpacks the tar"
 in_ k16 sh -c 'cd /tmp/get/loomos-*/ && printf "test-pass\ntest-pass\n" | ./install.sh' >"$out/install-clean.log" 2>&1; ok $? "the install script ends well"
+# Again, now from a terminal, where a key can be pasted once it is asked for. First something that is no key.
+in_ k16 sh -c 'cd /tmp/get/loomos-*/ && asked() { until [ "$(grep -o "Paste it here" /tmp/typed | wc -l)" = $1 ]; do sleep 0.1; done; sleep 0.3; }
+  : >/tmp/typed; { asked 1; echo "no key"; asked 2; echo sk-made-up-0000; } | script -qefc ./install.sh /tmp/typed' >"$out/install-key.log" 2>&1; ok $? "installing from a terminal ends well"
+is "$(in_ k16 sh -c 'cat /home/loom/.config/loomos/key; stat -c "%a %U" /home/loom/.config/loomos/key' | xargs)" "sk-made-up-0000 600 loom" "a pasted key is kept, for her user only"
+grep -q 'does not look like a key' "$out/install-key.log" && ! grep -q 'made-up' "$out/install-key.log"; ok $? "what is no key is asked again, and a key is never shown"
+in_ k16 sh -c 'cd /tmp/get/loomos-*/ && script -qec ./install.sh /dev/null </dev/null' | grep -q 'Paste it here'; [ $? = 1 ]; ok $? "a key that is there is not asked for again"
+# A favourite of the listening test, for whoever runs the installer.
+in_ k16 sh -c 'd=/tmp/anna/.config/loomos-listening-test; mkdir -p $d && echo "[{\"id\":\"voice_old\",\"name\":\"loom-1\"},{\"id\":\"voice_liked\",\"name\":\"loom-2\",\"favourite\":true}]" >$d/voices.json && chown -R anna /tmp/anna && cp /etc/passwd /tmp/passwd && sed -i "s|^\(anna:.*\):/home/anna:|\1:/tmp/anna:|" /etc/passwd'
+in_ k16 sh -c 'cd /tmp/get/loomos-*/ && { until grep -q "Shall she have it" /tmp/typed2; do sleep 0.1; done; sleep 0.3; echo; } | SUDO_USER=anna script -qefc ./install.sh /tmp/typed2' >"$out/install-voice.log" 2>&1; ok $? "the installer offers the favourite voice of the listening test"
+in_ k16 sh -c 'grep -q "\"voice_liked\"" /home/loom/world/voice.json && [ "$(stat -c %U /home/loom/world/voice.json)" = loom ]' && ! grep -q voice_liked "$out/install-voice.log" && grep -q loom-2 "$out/install-voice.log"; ok $? "it is hers after a yes, and its id is not shown"
+in_ k16 sh -c 'cd /tmp/get/loomos-*/ && SUDO_USER=anna script -qec ./install.sh /dev/null </dev/null' | grep -q 'Shall she have it'; [ $? = 1 ]; ok $? "a voice she has is not offered again"
+in_ k16 sh -c 'cp /tmp/passwd /etc/passwd; rm -rf /tmp/anna /home/loom/world'
+in_ k16 rm /home/loom/.config/loomos/key
 people k16 | diff "$work/anna" - >/dev/null; ok $? "files, account and login of the other user are the same, and the other sessions are still offered"
 state k16 | diff "$work/before" - | grep '^[<>]' | awk '{print $2}' | sort -u >"$work/changed"
 unowned() { cat >"$work/paths"; in_ "$1" sh -c 'cat /var/lib/dpkg/info/*.list' </dev/null >"$work/owned"
@@ -80,8 +93,8 @@ loom k16 'loom stop' >/dev/null; world() { in_ "$1" sh -c 'cd /home/loom/world &
 
 echo "== K16: update and uninstall. K19: step back"
 in_ k16 sh -c 'cp -r /give/next /tmp/next && cp -r /give/broken /tmp/broken && unshare -n /tmp/next/install.sh' >"$out/update.log" 2>&1; ok $? "an update installs, without internet"
-is "$(loom k16 'readlink /opt/loomos/current | cut -d- -f1; readlink /opt/loomos/previous | cut -d- -f1' | xargs)" "versions/0.4.1 versions/0.4.0" "the one before it is kept (W16)"
-loom k16 'loom status' | grep -q 'LoomOS 0.4.1'; ok $? "the terminal is the new one"
+is "$(loom k16 'readlink /opt/loomos/current | cut -d- -f1; readlink /opt/loomos/previous | cut -d- -f1' | xargs)" "versions/0.5.1 versions/0.4.1" "the one before it is kept (W16)"
+loom k16 'loom status' | grep -q 'LoomOS 0.5.1'; ok $? "the terminal is the new one"
 loom k16 'loom stop' >/dev/null; world k16 | diff "$work/world" - >/dev/null; ok $? "her world is the same after the update"
 in_ k16 unshare -n /tmp/broken/install.sh >>"$out/update.log" 2>&1; ok $? "an update whose light is broken installs too"
 docker commit k16 loomos-broken >/dev/null
@@ -90,15 +103,15 @@ login k19; wait_for k19 40 'pgrep -u loom foot'; ok $? "the light fails twice, a
 sleep 4; picture k19 fallback-text
 in_ k19 sh -c 'cat /home/loom/.local/state/loomos/session.log' >"$out/session-broken.log"; is "$(grep -c 'failure' "$out/session-broken.log")" 2 "two failures are in the log"
 ! grep -qi rosa "$out/session-broken.log"; ok $? "what a page printed is not in the log"
-loom k19 'loom step back' | tee "$out/step-back.log" | grep -q '0.4.2 to 0.4.1'; ok $? "the terminal steps back, with no network at all"
+loom k19 'loom step back' | tee "$out/step-back.log" | grep -q '0.5.2 to 0.5.1'; ok $? "the terminal steps back, with no network at all"
 logout k19; login k19; wait_for k19 60 'pgrep -u loom -f type=renderer'; ok $? "log in again: the light of the version before runs"
-is "$(in_ k19 sh -c 'readlink /proc/$(pgrep -u loom -f core/serve.js)/exe; tr "\0" " " </proc/$(pgrep -u loom -f core/serve.js)/cmdline' | grep -o 'versions/[0-9.]*')" "versions/0.4.1" "and so does its core"
+is "$(in_ k19 sh -c 'readlink /proc/$(pgrep -u loom -f core/serve.js)/exe; tr "\0" " " </proc/$(pgrep -u loom -f core/serve.js)/cmdline' | grep -o 'versions/[0-9.]*')" "versions/0.5.1" "and so does its core"
 sleep 5; picture k19 stepped-back
 world k19 | diff "$work/world" - >/dev/null; ok $? "her world is not part of the step"
-loom k19 'loom step-forward' >/dev/null; loom k19 '/opt/loomos/bin/loomos which' | grep -q 0.4.2; ok $? "stepping forward undoes it"
+loom k19 'loom step-forward' >/dev/null; loom k19 '/opt/loomos/bin/loomos which' | grep -q 0.5.2; ok $? "stepping forward undoes it"
 loom k19 'loom step-back' >/dev/null
-in_ k19 sh -c 'sed s/0.4.1/0.4.3/ -i /tmp/none 2>/dev/null; cp -r /give/next /tmp/n3 && sed -i "s/0.4.1/0.4.3/" /tmp/n3/package.json && /tmp/n3/install.sh' >/dev/null 2>&1
-is "$(loom k19 '/opt/loomos/bin/loomos which; readlink /opt/loomos/previous' | grep -o '0\.4\.[0-9]' | xargs)" "0.4.3 0.4.1" "a later update starts by itself, and keeps the one that worked rather than the broken one"
+in_ k19 sh -c 'sed s/0.5.1/0.5.3/ -i /tmp/none 2>/dev/null; cp -r /give/next /tmp/n3 && sed -i "s/0.5.1/0.5.3/" /tmp/n3/package.json && /tmp/n3/install.sh' >/dev/null 2>&1
+is "$(loom k19 '/opt/loomos/bin/loomos which; readlink /opt/loomos/previous' | grep -o '0\.5\.[0-9]' | xargs)" "0.5.3 0.5.1" "a later update starts by itself, and keeps the one that worked rather than the broken one"
 in_ k16 /opt/loomos/current/uninstall.sh >"$out/uninstall.log" 2>&1; ok $? "uninstall ends well"
 world k16 | diff "$work/world" - >/dev/null; ok $? "her world is still there"
 in_ k16 sh -c '! ls -d /opt/loomos /usr/share/wayland-sessions/loomos.desktop /etc/systemd/user/loomos-core.service 2>/dev/null'; ok $? "nothing else of LoomOS is left"

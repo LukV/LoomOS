@@ -45,6 +45,13 @@ test('a name for her counts only when both said so (C14, Q16)', async (t) => {
   for (const [said, name, agreed] of yes) assert.equal(await tries(t, said, name, agreed), name, JSON.stringify(said));
 });
 
+test('a confirmed spelling holds off another spelling, not another name', async (t) => {
+  const { core } = await H.core(t);
+  core.settleName('you', { name: 'Sarah', sure: true });
+  assert.ok(core.settleName('you', { name: 'Sara' }).kept);
+  assert.equal(core.settleName('you', { name: 'Rick' }).name, 'Rick');
+});
+
 test('what was heard is not a confirmed spelling, whatever the model says (C28, K24)', async (t) => {
   const settle = async (said) => {
     const { core } = await H.core(t);

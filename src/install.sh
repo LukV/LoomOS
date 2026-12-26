@@ -177,9 +177,52 @@ for try in 1 2 3; do
 done
 has_password || die "LoomOS is in place, but 'loom' has no password yet, so nobody can log in. Give it one with: sudo passwd loom"
 
+# Here it can be pasted from the browser. In LoomOS there is no browser to copy it from.
+step="keeping the key"
+as_loom() { runuser -u loom -- env -i HOME=/home/loom PATH=/usr/bin:/bin "$@"; }
+has_key() { as_loom test -s /home/loom/.config/loomos/key; }
+if [ -t 0 ] && ! has_key; then
+  echo "     She needs a key from OpenAI, once: https://platform.openai.com/api-keys"
+  for try in 1 2 3; do
+    printf '     Paste it here and press Enter (it stays hidden, or press Enter to do this later): '
+    read -rs secret || secret=; echo
+    [ -n "$secret" ] || break
+    # Through a pipe, so it is in no list of running programs.
+    if printf %s "$secret" | as_loom /usr/bin/node -e 'require("/opt/loomos/current/core/ai.js").key.save(require("fs").readFileSync(0, "utf8"))' 2>/dev/null; then
+      echo "     She has it."; break
+    fi
+    echo "     That does not look like a key."
+  done
+  unset secret
+fi
+
+# A voice that was chosen in the listening test (experiments/listening-test) of whoever runs this. Making one from the same
+# words gives a different voice every time, so the one that was liked has to be handed over.
+step="looking for a voice you chose"
+from="${SUDO_USER:-root}"; voice=; name=
+if [ -t 0 ] && [ "$from" != root ]; then
+  test_file="$(getent passwd "$from" | cut -d: -f6)/.config/loomos-listening-test/voices.json"
+  # As that user: root would follow a link to anywhere.
+  IFS="$(printf '\t')" read -r voice name < <(runuser -u "$from" -- /usr/bin/node -e '
+    const v = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")).filter((x) => x.favourite && /^[\w-]{1,100}$/.test(x.id)).pop();
+    if (v) console.log(`${v.id}\t${String(v.name).replace(/[^\w .-]/g, "").slice(0, 40)}`);' "$test_file" 2>/dev/null) || true
+fi
+set_voice() { printf %s "$voice" | as_loom /usr/bin/node -e '
+  const { World } = require("/opt/loomos/current/core/world.js"), id = require("fs").readFileSync(0, "utf8");
+  if (process.argv[1] === "has") process.exit(JSON.parse(require("fs").readFileSync("/home/loom/world/voice.json", "utf8")).id === id ? 0 : 1);
+  new World("/home/loom/world").setVoiceId(id);' "$1" 2>/dev/null; }
+if [ -n "$voice" ] && ! set_voice has; then
+  printf '     You chose a voice in the listening test: %s. Shall she have it? [Y/n] ' "$name"
+  read -r answer || answer=n
+  case "$answer" in
+    [Nn]*) echo "     Then she keeps her own way of finding one." ;;
+    *) if set_voice give; then echo "     It is hers."; else echo "     That did not work. Give it to her with: sudo -iu loom loom voice <id>"; fi ;;
+  esac
+fi
+
 echo
 echo "LoomOS $version is in place$(if [ -d /opt/loomos/previous/ ]; then echo ', and the one before it is kept'; fi)."
 echo "Log out, choose the user LoomOS, and log in."
-echo "She needs a key for the AI service, once. To paste it from here: sudo -iu loom loom, then type: key"
+has_key || echo "She still needs a key from OpenAI, once. Paste it from here before you log out: sudo -iu loom loom key"
 echo "Way out: Ctrl+Alt+Q. In text: log in as loom on a text screen (Ctrl+Alt+F3)."
 echo "If this version does not start: loom step-back"

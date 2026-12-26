@@ -3,30 +3,33 @@
 An almost empty world with someone in it. You meet her, find her name together, and she makes a breathing app out of
 something you said. She knows you after a restart, and after a move to another computer.
 
-**This is a release candidate (0.4.0), not a release.** Nobody has heard her live voice through a real microphone and
-loudspeaker yet, and it has not been tried on a real laptop, from a real stick or on a Mac.
+**This is a release candidate (0.4.1), not a release.** The first live meeting on a real laptop, with
+0.4.0, went badly, and 0.4.1 repairs what caused it. That repair has not been heard yet. Nobody has tried a real stick or a Mac.
 
 What you say goes to OpenAI, because that is how she understands you. You need your own key for it, and she asks for it.
 On your computer she keeps only names, her apps with the words that led to them, and her look and voice, in files you can read.
 
 ## Install on Ubuntu 24.04
 
-You need the file `loomos-0.4.0.tar.gz`, the internet, about 1 GB of room and a [key from OpenAI](https://platform.openai.com/api-keys).
+You need the file `loomos-0.4.1.tar.gz`, the internet, about 1 GB of room and a [key from OpenAI](https://platform.openai.com/api-keys).
 In the folder with that file, one line at a time:
 
-    tar xzf loomos-0.4.0.tar.gz
+    tar xzf loomos-0.4.1.tar.gz
 
-    cd loomos-0.4.0
+    cd loomos-0.4.1
 
     sudo ./install.sh
 
-It asks you to choose a password for the new user `loom`. When something stops it, it says what, and you can run it again.
+It asks you to choose a password for the new user `loom`, and then for the key. Paste the key there: it stays hidden, and in
+LoomOS there is no browser to copy it from. When something stops the installer, it says what, and you can run it again.
 
-Then give her the key. Paste it and press Enter. It is not shown:
+To give the key later, or another one, from your own desktop:
 
     sudo -iu loom loom key
 
-Only if you already made a voice that you like, give its id (without this she makes one from a description, the first time):
+If you chose a favourite in the [listening test](experiments/listening-test) on the same computer, the installer offers that
+voice. For another one, give its id. Without either she makes one from a description at the first start, which takes about half a
+minute and sounds a little different every time:
 
     sudo -iu loom loom voice <id>
 
@@ -80,9 +83,9 @@ On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that f
 
 ## Make the files yourself
 
-    src/build/tar.sh              # makes dist/loomos-0.4.0.tar.gz
+    src/build/tar.sh              # makes dist/loomos-0.4.1.tar.gz
 
-    sudo src/build/stick.sh out   # makes out/loomos-0.4.0-stick.img, from that tar
+    sudo src/build/stick.sh out   # makes out/loomos-0.4.1-stick.img, from that tar
 
 ## Where things are
 

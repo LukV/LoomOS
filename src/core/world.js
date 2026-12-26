@@ -224,7 +224,8 @@ class World {
     name = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '';
     if (!name || name.length > 60 || UNFIT.test(name)) refuse('bad-value', 'I cannot use that as a name.');
     const old = this.names[who];
-    if (old.spelling === 'sure' && old.name !== name && !typed && !another) return { ...old, kept: true };
+    // Only another spelling of the same name is held off. A name that sounds different is a correction, and then the old one was wrong.
+    if (old.spelling === 'sure' && old.name !== name && !typed && !another && alike(old.name, name)) return { ...old, kept: true };
     const same = old.name !== null && old.name.toLowerCase() === name.toLowerCase();
     this.saveNames({ ...this.names, [who]: {
       name,
@@ -233,6 +234,8 @@ class World {
     } });
     return this.names[who];
   }
+
+  dropName() { this.saveNames({ ...this.names, you: { ...NOBODY } }); }
 
   setVoiceId(id) {
     if (id !== null && !VOICE_ID.test(id)) refuse('bad-value', 'That does not look like a voice id.');

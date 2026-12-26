@@ -74,12 +74,14 @@
       // Something else than the line that was called off may be heard again.
       if (this.cancelled && !plain(this.cancelled.text).startsWith(plain(h.text)) && !plain(h.text).startsWith(plain(this.cancelled.text))) { this.cancelled = null; if (!h.interrupted) this.sound(); }
     }
-    yourWords({ delta }) {
-      this.you ||= { text: '', over: this.speaking };
+    yourWords({ delta, start_ms: from }) {
+      // Words arrive later than the sound. What they said before she began is what she answers, not an interruption.
+      const during = this.speaking && !(this.her && from !== undefined && from < this.her.parts[0].from);
+      this.you ||= { text: '', over: during };
       this.you.text += delta; this.you.at = this.now;
       const words = plain(this.you.text), echo = this.speaking && this.repeats(words);
       if (words && !echo) this.stir();
-      if (this.her && this.speaking && !this.her.interrupted && words && !echo && !LISTENING.test(words)) this.her.interrupted = this.now;
+      if (this.her && during && !this.her.interrupted && words && !echo && !LISTENING.test(words)) this.her.interrupted = this.now;
     }
     // Her own words, coming back from the loudspeaker.
     repeats(words) { return ` ${plain(`${this.said} ${this.her?.text || ''}`)} `.includes(` ${words} `); }
@@ -141,9 +143,9 @@
         await new Promise((ok) => setTimeout(ok, 250));                           // the last words are sometimes later than this event
         this.finishYou();
         try {
-          const { say } = await this.ask('voice.act');
+          const { say, did = true } = await this.ask('voice.act');
           if (say) this.send('session.commentary.append', { delegation_id: id, content: say });
-          else this.send('session.thinking.append', { delegation_id: id, content: 'Seen to. Nothing needs saying about it.' });
+          else this.send('session.thinking.append', { delegation_id: id, content: did ? 'Seen to. Nothing needs saying about it.' : 'There was nothing to do. Go on with the conversation yourself.' });
         } catch {
           this.send('session.commentary.append', { delegation_id: id, content: 'That did not work. Nothing was changed.' });
         }
@@ -172,7 +174,7 @@
           peer.addEventListener('icegatheringstatechange', look); look(); setTimeout(ok, COMPLETE);
         });
         gone();
-        const { sdp, speaksFirst } = await this.ask('voice.start', { sdp: peer.localDescription.sdp });
+        const { sdp, speaksFirst, borrowed } = await this.ask('voice.start', { sdp: peer.localDescription.sdp });
         gone();
         const exchange = new Exchange({ ask: (type, more) => this.ask(type, more).catch((err) => { if (type === 'voice.act') throw err; }), send: (type, more) => this.send(type, more), mute: this.mute, speaksFirst });
         exchange.now = performance.now();
@@ -195,7 +197,7 @@
         });
         gone();
         this.exchange = exchange;
-        return { speaksFirst };
+        return { speaksFirst, borrowed };
       } catch (err) { if (this.peer === peer) this.drop(); throw err; }
     }
     send(type, more) { if (this.channel?.readyState === 'open') this.channel.send(JSON.stringify({ type, ...(type !== 'session.close' && { delegation_id: null }), ...more })); }

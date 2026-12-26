@@ -8,7 +8,7 @@ const { key } = require('./ai.js');
 const { refuse } = require('./fail.js');
 const { ASK_KEEP } = require('./tools.js');
 const know = require('./know.js');
-const { STORED } = require('./character.js');
+const { STORED, FINDING } = require('./character.js');
 const VERSION = require('../package.json').version;
 
 const LEFT_ALONE = 60_000;     // a client that fell over can come back to the same conversation
@@ -82,6 +82,7 @@ class Core {
       trouble: this.talk?.trouble || null,
       key: key.known,                       // only whether there is one
       voice: this.voiceLive(),
+      ownVoice: Boolean(this.world?.voice?.id),
       screen: this.hasScreen(),
       making: this.job ? { app: this.job.app, change: this.job.change } : null,
       open: this.openNow(),
@@ -123,9 +124,10 @@ class Core {
   settleName(who, given) {
     this.usable();
     const kept = this.world.settleName(who, given);
-    if (!kept.kept) this.emit('names', { names: this.world.names });
+    if (!kept.kept) { this.emit('names', { names: this.world.names }); this.talk?.nameKept(who, Boolean(given.typed)); }
     return kept;
   }
+  dropName() { this.usable(); this.world.dropName(); this.emit('names', { names: this.world.names }); }
   setVoiceId(id) { this.usable(); this.world.setVoiceId(id); this.emit('voice.changed', { set: Boolean(id) }); }
   setKey(value) {
     key.save(value);
@@ -316,7 +318,7 @@ class Core {
       // If the voice never says it, she still greets them in text.
       if (speaksFirst) setTimeout(() => this.giveUpOpening(talk), VOICE_OPENS).unref();
       this.emit('voice', { live: true });
-      return { sdp: answer, speaksFirst };
+      return { sdp: answer, speaksFirst, borrowed: !this.world.voice.id };
     } catch (err) {
       if (this.voice === client) this.voice = null;
       err.code = await this.reason(err.code);
@@ -330,13 +332,14 @@ class Core {
   // Her voice is made from its description once, and its id is kept in the world.
   async haveVoice() {
     if (this.world.voice.id || this.noVoice) return;
+    this.emit('voice.making', { text: FINDING });     // OpenAI takes about 20 seconds for it
     try {
       const { id } = await this.ai.makeVoice({ description: this.world.voice.description, about: 'the description of how I sound, to make my voice' });
       this.setVoiceId(id);
     } catch (err) {
       if (!err.refused || err.code !== 'refused') throw err;
-      this.noVoice = true;       // not again until LoomOS restarts: she speaks with a ready-made voice
-      this.log('refused: her voice was not made');
+      this.noVoice = true;       // not again until LoomOS restarts: she borrows a ready-made voice, and the screen says so
+      this.log(`refused: her voice was not made (${err.message})`);
     }
   }
   async openVoice(talk, sdp) {

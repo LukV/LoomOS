@@ -19,6 +19,8 @@ const make = async (c) => {
   return made;
 };
 
+const until = async (test) => { for (let i = 0; i < 100 && !test(); i++) await H.sleep(30); assert.ok(test()); };
+
 test('first meeting to restart: names, an app, changed, put back, greeted by name', async (t) => {
   const one = await H.core(t);
   await one.me.ask('begin');
@@ -301,9 +303,10 @@ test('the live voice: a session without the key, one conversation, tools by dele
   await voice.ask('spoken', { turn: line.turn });
   await voice.ask('stir');
   await voice.ask('voice.heard', { text: 'call me Sara' });
-  const { say, danger } = await voice.ask('voice.act');
-  assert.deepEqual([say, danger], ['Done.', false]);
+  await until(() => core.world.names.you.name === 'Sara');
   assert.equal(core.world.names.you.spelling, 'guess');   // heard, not seen
+  const { say, danger, did } = await voice.ask('voice.act');
+  assert.deepEqual([say, danger, did], ['', false, false]);   // nothing was asked, so nothing is said over her
   const told = voice.next('voice.note');
   await me.talk('and I type this');
   assert.equal((await told).how, 'know');
@@ -311,6 +314,33 @@ test('the live voice: a session without the key, one conversation, tools by dele
   voice.close();
   await me.next('voice', (m) => m.live === false);
   assert.equal(await me.talk('still here?'), 'You said: still here?');
+});
+
+test('by voice, names are written down behind her: nothing of it is ever given to her to say (C28)', async (t) => {
+  const { client, ai, core } = await H.core(t, { talk: { silence: [40, 60], retry: 30, listen: 20 } });
+  const voice = await client(['voice']);
+  await voice.ask('voice.start', { sdp: 'offer' });
+  const { instructions } = ai.voices[0].session;
+  assert.doesNotMatch(instructions, /settle_name|`say`|Kit, Juno/);
+  await voice.ask('voice.said', { text: C.OPENING, opening: true });
+  await voice.ask('voice.heard', { text: 'Call me Rick.' });
+  await until(() => core.world.names.you.name === 'Rick');
+  await voice.ask('voice.said', { text: 'Rick. With a c?' });
+  core.world.settleName('you', { name: 'Rick', sure: true });
+  await voice.ask('voice.heard', { text: "No, I'm Dirk." });
+  await until(() => core.world.names.you.name === 'Dirk');       // a confirmed name that was wrong does not stay
+  assert.ok(!voice.seen.some((m) => m.type === 'voice.note' && /Rick|Dirk/.test(m.text)));
+  assert.ok(ai.requests.every((r) => !r.tools?.some((x) => x.name === 'make_app')));
+});
+
+test('a borrowed voice is never used without a word about it (W23)', async (t) => {
+  const { client, ai } = await H.core(t);
+  const voice = await client(['voice']);
+  ai.makeVoice = async () => { throw Object.assign(new Error('x'), { refused: true, code: 'refused' }); };
+  assert.equal((await voice.ask('voice.start', { sdp: 'o' })).borrowed, true);
+  assert.ok(voice.seen.some((m) => m.type === 'voice.making'));
+  const { client: again } = await H.core(t);
+  assert.equal((await (await again(['voice'])).ask('voice.start', { sdp: 'o' })).borrowed, false);
 });
 
 test('when the voice cannot start, she says her first line in text', async (t) => {
