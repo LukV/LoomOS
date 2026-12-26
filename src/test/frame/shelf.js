@@ -95,9 +95,12 @@ test('keys pressed over an app land on the shelf, where main.js hears them', asy
 
 test('A10: a version that failed its check is not opened', async () => {
   const bad = loom.make('Bad', words('<script>loom.ask("data.set", { ran: 1 })</script>'), ['data'], 'failed');
-  forget(); await loom.other.ask('app.open', { app: bad });
-  await until(() => events('app.closed').length, 3000, 'the end');
-  assert.equal(events('app.closed')[0].why, 'failed'); assert.equal(loom.core.apps.data(bad), null);
+  forget(); await assert.rejects(loom.other.ask('app.open', { app: bad }), { code: 'broken' });
+  assert.equal(events('app.opened').length, 0);
+  // The screen refuses too, whatever the core says.
+  loom.client.emit('app.opened', { app: bad, name: 'Bad', version: 1, needs: ['data'] });
+  await until(() => !state().opening && !state().app, 3000, 'the end'); await sleep(300);
+  assert.equal(state().app, null); assert.equal(loom.core.apps.data(bad), null);
   loom.core.apps.remove(bad); await loom.home();
 });
 test('an app that breaks on the way is closed, and the core knows why', async () => {

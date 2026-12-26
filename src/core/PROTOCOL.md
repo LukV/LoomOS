@@ -25,7 +25,7 @@ From the AI service: `no-key`, `bad-key`, `unreachable`, `busy`, `refused`.
 
 | Request | With | Does |
 |---|---|---|
-| `begin` | | "I am ready to hear her." She checks the connection and says her first line, once per conversation. Safe to repeat. Returns when it was said, or cannot be |
+| `begin` | | "I am ready to hear her." She checks the connection and says her first line, once per conversation. Safe to repeat. Returns when it was said, or cannot be, with `trouble`: the code of what is wrong, or `null` |
 | `stir` | | The person shows a sign of answering: a key, or sound at the microphone. Neither line of C16 is said after it |
 | `tell` | `text`, `via`: `text` or `voice` | Something they said that the core answers. Gives `turn`. `via: "voice"` means it was heard, so spelling is a guess |
 | `spoken` | `turn` | A voice finished saying the line of a `say` event. Starts the clock for the next line of C16 |
@@ -169,15 +169,17 @@ Codes of `pack` and `unpack`: `wrong-passphrase`, `damaged-file`, `not-a-world`,
 
 Event: `world { state }`. After it, start again with `begin`. A world that was packed asleep arrives asleep.
 
-## Who fills which seam
+## Where to find what
 
-| Part | Fills | Keeps |
+| Part | Files | Uses |
 |---|---|---|
-| Voice and light (`src/app`) | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
-| Pack, unpack, the always-there app | `pack.js` (with `age.js` and `tar.js`). The app is `openUs({ core, bounds, onClose })` in `src/app/us/index.js`: a view that the frame adds on `app.opened` with `us` and ends with `view.webContents.close()` | What `core.js` decides about when it is allowed. The top right corner of that view, for the close icon |
-| App frame and icons | A client with `apps` | `app.*`, `data.*`, `icons` |
-| Maker and checker | `maker.js` (`make`), `checker.js` (when a page is tried, repairs, what needs a yes), `measure.js` (reads the log), and `app/check.js` | What `make` is given and gives back |
-| Installer and stick | `system.js` | The names in it |
+| Light, voice and words | `src/app/scene.js`, `light.js`, `live.js`, `words.js`. The line to the core is in `main.js` | `begin`, `tell`, `voice.*`, `look`, `trouble`, `networks`, `key` |
+| Icons, close icon and the open app | `src/app/apps.js`, with the wall in `frame.js` | `app.*`, `data.*`, `icons` |
+| Running pages out of sight | `src/app/check.js` | `check.*` |
+| The app that is always there | `src/app/us/`. A view that `apps.js` adds on `app.opened` with `us` | `know`, `file`, `forget`, `look`, `status`, `key` |
+| Making and judging | `src/core/maker.js`, `checker.js`, `measure.js` | Runs inside the core |
+| Moving | `src/core/pack.js`, `age.js`, `tar.js` | Runs inside the core |
+| The computer | `src/core/system.js` | NetworkManager, and the stick |
 
 Another AI: `LOOMOS_AI=path/to/file.js`, a class with the methods listed at the top of `ai.js`. `src/test/fake-ai.js` is one, so every part can be tried without a key.
 Other settings: `LOOMOS_WORLD`, `LOOMOS_SOCKET`, `LOOMOS_KEY_FILE`, `LOOMOS_LOG`.

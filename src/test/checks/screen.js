@@ -2,7 +2,7 @@
 // A bare graphical layer for the checks: a window, the sealed frame and the answers to `check`. No light, no icons.
 //   LOOMOS_SOCKET=... xvfb-run -a node_modules/.bin/electron test/checks/screen.js
 // Writes what happens on the screen as JSON lines, so that a test can see it.
-const { app, BrowserWindow } = require('electron');
+const { app, BrowserWindow, session } = require('electron');
 const { connect } = require('../../core/client.js');
 const { openApp } = require('../../app/frame.js');
 const { serveChecks } = require('../../app/check.js');
@@ -11,6 +11,7 @@ const tell = (what, more = {}) => process.stdout.write(`${JSON.stringify({ what,
 process.stdout.on('error', () => app.exit(0));      // the test that started it has gone
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
+  session.defaultSession.setSpellCheckerLanguages([]);      // or Chromium downloads a dictionary
   const window = new BrowserWindow({ width: 1000, height: 700, webPreferences: { sandbox: true, contextIsolation: true, backgroundThrottling: false } });
   await window.loadURL('data:text/html,<body>');
   window.webContents.focus();
