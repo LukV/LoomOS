@@ -11,22 +11,29 @@ On your computer she keeps only names, her apps with the words that led to them,
 
 ## Install on Ubuntu 24.04
 
-    src/build/tar.sh                              # makes dist/loomos-0.4.0.tar.gz
-    tar xzf dist/loomos-0.4.0.tar.gz && cd loomos-0.4.0
+You need the file `loomos-0.4.0.tar.gz`, the internet, about 1 GB of room and a [key from OpenAI](https://platform.openai.com/api-keys).
+In the folder with that file, one line at a time:
+
+    tar xzf loomos-0.4.0.tar.gz
+
+    cd loomos-0.4.0
+
     sudo ./install.sh
 
-Log out, choose the user **LoomOS**, log in. It needs the internet and about 1 GB of room. When something stops it, it says
-what, and you can run it again. It adds `/opt/loomos`, a user `loom`, an entry on the login screen and a few
-Ubuntu packages. It does not touch partitions, the boot loader or any other user.
+It asks you to choose a password for the new user `loom`. When something stops it, it says what, and you can run it again.
 
-She needs a [key from OpenAI](https://platform.openai.com/api-keys), once. She asks for it, but it is long, so paste it from your own
-desktop before you log in:
+Then give her the key. Paste it and press Enter. It is not shown:
 
-    sudo -iu loom loom key                        # paste it and press Enter. It is not shown
+    sudo -iu loom loom key
 
-Without anything else she gets a voice of her own the first time. If you already made one that you like, give its id, once:
+Only if you already made a voice that you like, give its id (without this she makes one from a description, the first time):
 
     sudo -iu loom loom voice <id>
+
+Log out, choose the user **LoomOS**, log in, and wait for "Hello. I'm new here."
+
+The installer adds `/opt/loomos`, the user `loom`, an entry on the login screen and a few Ubuntu packages. It does not touch
+partitions, the boot loader or any other user.
 
 - **Update:** run the newer `install.sh`. The LoomOS before it is kept.
 - **When it does not start:** after two tries you get her in text by herself. Or log in as `loom` on a text screen
@@ -35,21 +42,27 @@ Without anything else she gets a voice of her own the first time. If you already
 
 ## Start from a stick
 
-    sudo src/build/stick.sh out                   # makes out/loomos-0.4.0-stick.img
+You need `loomos-0.4.0-stick.img.xz` and a USB stick of 2 GB or more. Writing erases the stick. An image writer such as
+balenaEtcher takes the file as it is. On Linux, look up the name of the stick with `lsblk`, and put it in place of `sdX`:
 
-Write the image to a USB stick of 2 GB or more with any image writer. That erases the stick. Start the computer from it.
-Its own disk is not touched. Her world lives encrypted on the stick, but until you choose a passphrase whoever finds the
-stick can read it: type `passphrase` in the terminal. Set your keyboard and time zone in `loomos.txt` on the stick.
-Leaving her turns the computer off. Hold Esc while starting for a text only or a simple graphics start.
+    xz -dc loomos-0.4.0-stick.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+
+Start the computer from it. Its own disk is not touched. Her world lives encrypted on the stick, but until you choose a
+passphrase whoever finds the stick can read it: type `passphrase` in the terminal. Set your keyboard and time zone in
+`loomos.txt` on the stick. Leaving her turns the computer off. Hold Esc while starting for a text only or a simple graphics start.
 
 ## On a Mac, or while developing
 
     cd src
-    npm install && npm start      # in a window. npm run kiosk for the full screen
-    npm run loom key              # paste the key here, and also: npm run loom voice <id>
 
-This needs [Node](https://nodejs.org) 18 or newer. The first start fetches Electron, about 120 MB. The Mac asks once whether the microphone may be used, and may name your terminal or Electron
-instead of LoomOS. If you said no: System Settings, Privacy & Security, Microphone.
+    npm install
+
+    npm run loom key              # paste the key here. For a voice you have: npm run loom voice <id>
+
+    npm start                     # in a window. npm run kiosk for the full screen
+
+This needs [Node](https://nodejs.org) 18 or newer. The first start fetches Electron, about 120 MB. The Mac asks once whether
+the microphone may be used, and may name your terminal or Electron instead of LoomOS. If you said no: System Settings, Privacy & Security, Microphone.
 
 To bring her along, type `pack` in the terminal on the old computer. That makes one file, `her.loom`, locked with a passphrase.
 On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that file. The key does not move with her.
@@ -65,6 +78,12 @@ On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that f
 | Ctrl+Alt+Up / Down, or the volume keys | Volume |
 | Ctrl+Alt+Q | Leave |
 
+## Make the files yourself
+
+    src/build/tar.sh              # makes dist/loomos-0.4.0.tar.gz
+
+    sudo src/build/stick.sh out   # makes out/loomos-0.4.0-stick.img, from that tar
+
 ## Where things are
 
 | Path | Role |
@@ -75,6 +94,7 @@ On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that f
 | `src/system/`, `src/build/` | What the login screen starts, and what makes the tar and the stick |
 | `src/test/` | `npm test` is quick. The others are in `package.json`. `test/whole/run.sh` goes through everything and films it |
 | `spec/` | [The rules](spec/README.md) it is built to, and [what was unclear](spec/open-questions.md) |
+| `docs/` | [What was checked](docs/checks-0.4.0.md), and what was not |
 
 Log, when something is wrong: `/home/loom/.local/state/loomos/`. It never holds what was said.
 
