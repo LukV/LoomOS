@@ -193,11 +193,21 @@
           G.addColorStop(u, css([0, 1, 2].map((k) => (A[k] * r + B[k] * y + C[k] * h) / total), alpha.toFixed(3)));
         }
         const path = new Path2D(), whole = Math.round(o.k);
+        let first, last;
         for (let i = 0; i <= POINTS; i++) {
           const x = i / POINTS, v = mix(Math.sin(o.p + x * o.k * 6.283 + t * o.v * 1.1), Math.sin(o.p + x * whole * 6.283 + t * o.v * 1.1), m) * o.s * O[i];
-          path.lineTo(X[i] + NX[i] * v, Y[i] + NY[i] * v);
+          last = [X[i] + NX[i] * v, Y[i] + NY[i] * v];
+          first ||= last;
+          path.lineTo(...last);
         }
-        g.strokeStyle = G; g.lineWidth = o.w; g.stroke(path);
+        g.strokeStyle = G; g.lineWidth = o.w;
+        // The two ends of a line would meet as blunt cuts, with a seam between them. What is still open between them fills in slowly.
+        const closing = smooth((m - 0.85) / 0.1);
+        if (closing === 1) path.closePath();
+        else if (closing > 0) {
+          g.globalAlpha = closing; g.beginPath(); g.moveTo(...last); g.lineTo(...first); g.stroke(); g.globalAlpha = 1;
+        }
+        g.stroke(path);
         if (small) { small.strokeStyle = G; small.lineWidth = o.w; small.stroke(path); }
       }
       if (!small) return;

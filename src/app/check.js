@@ -11,10 +11,15 @@
 const { webContents } = require('electron');
 const { openApp } = require('./frame.js');
 
-const MOST = 12_000;      // lines in a log, so that it fits in one message
+const MOST = 6000;        // lines in a log, and
+const LETTERS = 500_000;  // letters in them. One message to the core holds 2 MB, and a longer one ends the connection
 const LOOK = 200;         // ms between two looks at the words
 const ANSWERS = 1000;     // ms that a page gets to show that it does not hang
 const READ = { code: 'document.body ? document.body.innerText.slice(0, 300) : ""' };
+
+// Only what a request is about. The rest was put there by the page, and could make the report too large to send.
+const about = { 'thread.shape': ['form', 'size', 'warmth', 'seconds'], 'sound.play': ['tone', 'volume'] };
+const brief = (name, values) => (Object.hasOwn(about, name) && values ? Object.fromEntries(about[name].filter((k) => k in values).map((k) => [k, values[k]])) : null);
 
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
@@ -32,7 +37,11 @@ const inFront = (html, script) => { const m = html.match(/^\s*(?:<!doctype[^>]*>
 async function runCheck({ window, html, needs, data = null, steps, speed = 1, signal }) {
   const report = { log: [], problems: [], ended: null, data: structuredClone(data) };
   let frame, looking, began = performance.now();
-  const note = (...line) => { if (report.log.length < MOST) report.log.push([Math.round((performance.now() - began) * speed), ...line]); };
+  let letters = 0;
+  const note = (...line) => {
+    letters += JSON.stringify(line).length;
+    if (report.log.length < MOST && letters < LETTERS) report.log.push([Math.round((performance.now() - began) * speed), ...line]);
+  };
   try {
     const { width, height } = window.getContentBounds();
     const focused = webContents.getFocusedWebContents();
@@ -43,12 +52,13 @@ async function runCheck({ window, html, needs, data = null, steps, speed = 1, si
       id: 'copy', html: speed === 1 ? html : inFront(html, faster(speed)), needs, window,
       // One column of pixels stays on the screen. Fully outside it, Chromium gives a page no frames to draw in.
       bounds: { x: 1 - width, y: 0, width, height },
+      style: 'html { opacity: 0 !important }',      // that column is not for the page to draw in. A user style with this word wins
       store: { get: () => report.data, set: (_id, document) => { report.data = document; } },
       light: { shape: nothing, freeze: nothing, release: nothing }, sound: { play: nothing, silence: nothing },
       onProblem: (text) => { if (report.problems.length < 20) report.problems.push(text); },
       onEnd: (reason) => { if (!report.ended && reason !== 'stopped' && reason !== 'closed') report.ended = reason; ended(); },
       watch: {
-        ask: (name, values, error) => note(name, name === 'data.set' ? null : values ?? null, ...(error ? [error] : [])),
+        ask: (name, values, error) => note(name, brief(name, values), ...(error ? [error] : [])),
         goodbye: steps.findLast(([step]) => step === 'stop')?.[1],
       },
     });

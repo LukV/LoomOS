@@ -131,6 +131,10 @@ function louder(up) {
   // The volume of the computer, so that it holds for everything. Without it, the volume of this page.
   execFile('wpctl', ['set-volume', '-l', '1.5', '@DEFAULT_AUDIO_SINK@', up ? '5%+' : '5%-'], (err) => { if (err) toScene('volume', up ? 1.15 : 1 / 1.15); });
 }
+// What is typed in the text view or in Us can be a passphrase or the key. When LoomOS puts that page away in the middle of it,
+// for instance because an app is ready, the rest must not land in what is said to her. It is dropped until there is a pause.
+let elsewhere = 0;
+const PAUSE = 1500;
 function keys(contents, event, input) {
   if (input.type !== 'keyDown') return;
   const with2 = input.control && input.alt;
@@ -138,13 +142,17 @@ function keys(contents, event, input) {
   const is = (letter) => with2 && (input.key.toLowerCase() === letter || input.code === `Key${letter.toUpperCase()}`);
   const done = () => event.preventDefault();
   if (is('q')) { done(); return app.quit(); }
-  if (is('t')) { done(); if (!input.isAutoRepeat) { if (text.shown) text.hide(); else text.show(); } return; }
+  if (is('t')) { done(); elsewhere = 0; if (!input.isAutoRepeat) { if (text.shown) text.hide(); else text.show(); } return; }
   if (input.key === 'AudioVolumeUp' || with2 && input.key === 'ArrowUp') { done(); return louder(true); }
   if (input.key === 'AudioVolumeDown' || with2 && input.key === 'ArrowDown') { done(); return louder(false); }
+  const letter = input.key.length === 1 && !input.control && !input.alt && !input.meta;
+  if (contents === scene?.webContents || apps?.isShelf(contents)) {
+    if ((letter || input.key === 'Enter') && Date.now() - elsewhere < PAUSE) { elsewhere = Date.now(); return done(); }
+  } else elsewhere = letter ? Date.now() : 0;
   // The frame sees the keys of our page. For its own pages it listens itself.
   if (contents === scene?.webContents) { if (!asking && apps?.onKey(input)) done(); return; }
   // An app gets no keys (A19), so what is typed over it is meant for her. Us and the text view have fields of their own.
-  if (apps?.isShelf(contents) && input.key.length === 1 && (input.key !== ' ' || asking) && !input.control && !input.alt && !input.meta) {
+  if (apps?.isShelf(contents) && letter && (input.key !== ' ' || asking)) {
     done();
     scene.webContents.focus();
     toScene('pressed', input.key);

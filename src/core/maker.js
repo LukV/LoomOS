@@ -101,7 +101,7 @@ async function make({ ai, because, wish, language, change = null, check = async 
   for (let turn = 0; turn < TRIES; turn++) {
     const r = await ai.converse({
       model: MODEL, instructions: RULES + (change ? change.faults ? MEND : CHANGE : ''), input, schema: SCHEMA, signal,
-      about: change ? 'the app and what should change in it' : 'your words that the app is made from',
+      about: change ? 'the app, your words that it was made from, and what should change in it' : 'your words that the app is made from, and the last thing you said',
     });
     let page;
     try { page = JSON.parse(r.text); } catch { page = null; }

@@ -180,6 +180,7 @@ window.addEventListener('keydown', (e) => {
 });
 // Also for a key pressed over an app or the icons, which the main process passes on: you can always type to her.
 function pressed(key) {
+  if (Words.held()) return true;
   if (Words.asking) { Words.add(key); return true; }
   wakeUp();
   if (need) { need(); return true; }                   // put away with Escape, and wanted again

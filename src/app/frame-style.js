@@ -2,7 +2,7 @@
 // Colours and type of the look (A15, L12, L15), for the pages of her apps and for the icons.
 // The room changes with the hour, so which of the two text colours reads best changes too, and at some hours neither
 // reads everywhere. Then the letters get a soft shade in the other colour, as strong as that hour needs.
-const { contrast } = require('../core/look.js');
+const { contrast, darker, lighter } = require('../core/look.js');
 
 const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 const rgb = (c, a = 1) => `rgb(${c.map(Math.round).join(' ')} / ${a})`;
@@ -44,7 +44,7 @@ function forIcons(look, date = new Date()) {
   return {
     '--text': rgb(c.text), '--halo': halo(c), '--font': type.family, '--weight': String(type.weight),
     '--line': rgb(icons.colour), '--glass': rgb(icons.colour, 0.12), '--glass-on': rgb(icons.colour, 0.26),
-    '--dark': rgb(look.type.onLight), '--size': `${icons.size}px`, '--stroke': String(icons.line),
+    '--dark': rgb(darker(look)), '--light': rgb(lighter(look)), '--size': `${icons.size}px`, '--stroke': String(icons.line),
   };
 }
 

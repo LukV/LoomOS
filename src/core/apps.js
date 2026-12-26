@@ -4,15 +4,21 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { refuse } = require('./fail.js');
-const { save, saveFolder, syncFolder, UNFINISHED } = require('./world.js');
+const { save, saveFolder, syncFolder, short, UNFIT, UNFINISHED } = require('./world.js');
 
 const PAGE_LIMIT = 200 * 1024;   // A6
 const DATA_LIMIT = 256 * 1024;
 const NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const RESERVED = ['us', 'plus'];
+const DEEPEST = 100;   // of what an app keeps. Written with indents, lists inside lists grow a thousandfold on disk
 
-const isApp = (a) => typeof a?.id === 'string' && typeof a.name === 'string' && Array.isArray(a.needs)
-  && Array.isArray(a.versions) && a.versions.length > 0 && a.versions.every((v) => Number.isInteger(v?.n))
+// A world can come from elsewhere, so nothing in it is taken on trust: a version made from itself would be followed for ever.
+const words = (v) => v === undefined || v === null || typeof v === 'string';
+const breath = (r) => ['in', 'hold', 'out', 'rest'].every((k) => r?.[k] >= 0 && r[k] <= 60);
+const isVersion = (v) => Number.isInteger(v?.n) && v.n > 0 && words(v.asked) && words(v.repair) && (v.from === undefined || (Number.isInteger(v.from) && v.from < v.n))
+  && (v.rhythm === undefined || (Array.isArray(v.rhythm) && v.rhythm.length <= 60 && v.rhythm.every(breath))) && (v.minutes === undefined || (typeof v.minutes === 'number' && v.minutes > 0));
+const isApp = (a) => typeof a?.id === 'string' && Boolean(a.name) && short(a.name, 60) && words(a.because) && Array.isArray(a.needs) && a.needs.every((n) => typeof n === 'string')
+  && Array.isArray(a.versions) && a.versions.length > 0 && a.versions.every(isVersion)
   && a.versions.some((v) => v.n === a.current);
 const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 
@@ -103,7 +109,7 @@ class Apps {
   // made: { name, html, needs, checked, rhythm, minutes } as the maker gives it.
   create(made, because) {
     checkPage(made.html);
-    const name = String(made.name || 'Breathing').replace(/[\p{Cc}<>]/gu, '').trim().slice(0, 40) || 'Breathing';
+    const name = String(made.name || 'Breathing').replace(new RegExp(UNFIT, 'gu'), '').trim().slice(0, 40) || 'Breathing';
     const base = name.normalize('NFD').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 34) || 'breathing';
     let id = base;
     for (let i = 2; this.all.has(id) || RESERVED.includes(id) || fs.existsSync(this.path(id)); i++) id = `${base}-${i}`;
@@ -165,6 +171,7 @@ class Apps {
   // A15: a field that a version leaves out is kept, because an earlier version may need it.
   setData(id, data) {
     if (data === undefined) refuse('bad-value', 'There is no document.');
+    if (deeper(data, DEEPEST)) refuse('bad-value', 'The document has too many lists inside lists.');
     const old = this.data(id);
     const next = plain(old) && plain(data) ? { ...old, ...data } : data;
     if (Buffer.byteLength(JSON.stringify(next)) > DATA_LIMIT) refuse('too-large', 'An app can keep at most 256 KB.');
@@ -211,6 +218,15 @@ class Apps {
   }
 }
 
+// Level by level and not by calling itself, because the depth is what may be too much.
+function deeper(value, most) {
+  let level = [value];
+  for (let n = 0; level.length; n++) {
+    if (n > most) return true;
+    level = level.flatMap((v) => (v && typeof v === 'object' ? Object.values(v).filter((x) => x && typeof x === 'object') : []));
+  }
+  return false;
+}
 const kept = ({ checked, second, rhythm, minutes }) => ({ checked, ...(second && { second }), ...(rhythm && { rhythm }), ...(minutes && { minutes }) });
 function checkPage(html) {
   if (typeof html !== 'string' || !html.trim()) refuse('bad-page', 'There is no page.');

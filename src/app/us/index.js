@@ -11,6 +11,7 @@ const { pathToFileURL } = require('node:url');
 const HERE = pathToFileURL(__dirname + path.sep).href;
 const FONTS = pathToFileURL(path.join(__dirname, '../fonts') + path.sep).href;
 const PAGE = `${HERE}us.html`;
+const ROOM = pathToFileURL(path.join(__dirname, '../room.js')).href;
 const CHANGES = ['forgotten', 'names', 'made', 'put-back', 'app.closed', 'key.changed', 'voice.changed', 'trouble', 'back', 'world'];
 
 function openUs({ core, bounds, onClose = () => {}, hour = null }) {
@@ -18,7 +19,7 @@ function openUs({ core, bounds, onClose = () => {}, hour = null }) {
   own.setSpellCheckerLanguages([]);
   own.setPermissionRequestHandler((_wc, _what, allow) => allow(false));
   own.setPermissionCheckHandler(() => false);
-  own.webRequest.onBeforeRequest(({ url }, go) => go({ cancel: !url.startsWith(HERE) && !url.startsWith(FONTS) }));
+  own.webRequest.onBeforeRequest(({ url }, go) => go({ cancel: !url.startsWith(HERE) && !url.startsWith(FONTS) && url !== ROOM }));
 
   const view = new WebContentsView({ webPreferences: {
     preload: path.join(__dirname, 'preload.js'), session: own, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, webviewTag: false,
