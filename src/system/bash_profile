@@ -1,0 +1,3 @@
+# LoomOS put this here. On a text screen (Ctrl+Alt+F3) you get her in text straight away.
+[ -r ~/.profile ] && . ~/.profile
+case "$(tty)" in /dev/tty[0-9]*) printf '\033[?25h'; [ -n "$LOOMOS_LAUNCHER" ] || loom ;; esac

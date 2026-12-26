@@ -24,6 +24,9 @@ const HELP = `Type to talk to her. These lines are for LoomOS itself:
   pack [file]             put her world in one file, locked with a passphrase
   unpack <file>           bring her here from such a file
   wake                    start her here again after she moved
+  wifi, join <number>     the networks nearby, and going onto one
+  passphrase              on a stick: lock her world with words only you know
+  step back, step forward to the LoomOS before this one, and undo that
   leave                   end the conversation
   stop                    stop LoomOS in the background
   help                    this
@@ -37,7 +40,7 @@ const amber = paint('255;205;130'), cool = paint('150;225;215'), grey = paint('1
 const ROOM = '#1d1210';
 
 const lines = [];   // read in order, one at a time
-let rl, core, wakeUp = () => {}, listed = [], hushed = false, ending = false, thinking = false, making = false, askedFor = null;
+let rl, core, wakeUp = () => {}, listed = [], nearby = [], hushed = false, ending = false, thinking = false, making = false, askedFor = null;
 
 // Control characters could move the cursor or change the window, and these texts come from elsewhere.
 const safe = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
@@ -151,6 +154,32 @@ const COMMANDS = [
     const r = await core.ask('wake');
     if (r.asked) { if (!await yes(r.text)) return note('She sleeps on.'); await core.ask('wake', { sure: true }); }
     await core.ask('begin');
+  }],
+  [/^wifi$/i, async () => {
+    nearby = (await core.ask('networks')).networks;
+    note(nearby.map((n, i) => `${String(i + 1).padStart(3)}  ${n.name}  ${n.strength}%${n.locked ? ', needs a password' : ''}${n.current ? ' (in use)' : ''}`).join('\n') || 'There are none.');
+  }],
+  [/^join (\d+)$/i, async ([, n]) => {
+    const it = nearby[n - 1];
+    if (!it) return note('There is no such line. Type wifi to see them.');
+    const password = it.locked ? await question(`The password of ${it.name}. Nothing when this computer knows it.`, { hidden: true }) : '';
+    note('One moment.');
+    await core.ask('network.join', { name: it.name, ...(password && { password }) });
+    note(`On ${it.name}.`);
+  }],
+  [/^passphrase$/i, async () => {
+    const passphrase = await question('Choose at least eight characters. Without them this stick can never be opened again, not even by me.', { hidden: true });
+    if (passphrase !== await question('Once more.', { hidden: true })) return note('Those were not the same. Nothing changed.');
+    await core.ask('passphrase', { passphrase });
+    note('Kept. The stick asks for it each time it starts.');
+  }],
+  // The launcher does it, because it must also work when nothing here does: loom step-back.
+  [/^step[- ](back|forward)$/i, async ([, way]) => {
+    if (!process.env.LOOMOS_LAUNCHER) return note('This LoomOS was not installed, so there is no other version of it.');
+    ending = true;   // stepping stops the core
+    const r = require('node:child_process').spawnSync(process.env.LOOMOS_LAUNCHER, [`step-${way.toLowerCase()}`], { encoding: 'utf8' });
+    note(r.stdout.trim() || 'That did not work.');
+    if (r.status === 0) finish(); else ending = false;
   }],
   [/^leave$/i, async () => { await core.ask('leave'); finish(); }],
   [/^stop$/i, async () => { ending = true; await core.ask('stop'); }],

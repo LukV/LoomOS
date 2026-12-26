@@ -156,9 +156,10 @@ Events: `names { names }`, `forgotten { id }`, `key.changed`, `voice.changed`. A
 
 | Request | With | Does |
 |---|---|---|
-| `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system` |
-| `networks`, `network.join` | `name`, `password` | The password goes to the system only |
-| `passphrase` | `passphrase` | For the stick (W10) |
+| `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system`: `{ internet, network, stick }`. `internet` is `null` when it cannot be known. `stick` is `null` on an installed computer, `open` while the key lies beside her world, `sealed` once there is a passphrase, `lost` when the stick has no room and nothing is kept |
+| `networks` | | `networks`: `{ name, strength` 0 to 100`, locked, current }`, strongest first. Takes a few seconds, because it looks again. `no-wifi` when there is nothing to look with |
+| `network.join` | `name`, `password` (left out for an open or a known network) | Returns when it is connected, up to 45 seconds. `wrong-password`, `not-found` or `no-join` otherwise. The password goes to the system only |
+| `passphrase` | `passphrase` | For the stick (W10): replaces the key beside her world. `not-a-stick`, `already-chosen`, `bad-value` (shorter than 8) |
 | `pack` | `file` (a full path that does not exist yet), `passphrase` (8 characters or more) | `file`, `bytes`, after opening and comparing it. Takes seconds. Then ask whether she is leaving, and send `sleep` if so (W13) |
 | `unpack` | `file`, `passphrase` | Refused with `awake` unless this world is asleep or nothing happened in it yet (W14) |
 | `sleep`, `wake` | `sure` for `wake` | `sleep` is refused with `changed` when something changed after packing. `wake` first gives `asked` and `text` |
