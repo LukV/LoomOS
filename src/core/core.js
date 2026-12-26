@@ -179,7 +179,7 @@ class Core {
       if (mine.abort.signal.aborted) return;
       this.logFault(err);
       this.emit('made', { ok: false, app: job.app, code: err.code || 'not-made' });
-      this.talk.news('(LoomOS) Making it did not work out. Nothing was made or changed. Say so plainly, in one sentence.');
+      this.talk.news(`(LoomOS) Making it did not work out. ${err.code === 'not-kept' ? err.message : 'Nothing was made or changed.'} Say so plainly, in one sentence.`);
     });
   }
   stopMaking() {

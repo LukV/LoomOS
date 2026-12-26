@@ -30,3 +30,23 @@ test('a socket and a lock that were left behind do not keep her from starting, a
   const { me } = await H.core(t, { dir });
   assert.equal((await me.ask('status')).world, 'awake');
 });
+test('a full disk: she says so and goes on, claims nothing that is not kept, and keeps it once there is room', async (t) => {
+  const { me, core, world, log } = await H.core(t);
+  await me.ask('begin'); await me.talk('Hello there');
+  await me.talk("I've been rushing all day.");
+  const made = me.next('made'); await me.talk('Make it, please.'); const { app } = await made;
+  const real = fs.writeFileSync, names = () => H.json(world, 'names.json').you.name;
+  t.after(() => { fs.writeFileSync = real; });
+  fs.writeFileSync = () => { throw Object.assign(new Error('no space left on device'), { code: 'ENOSPC' }); };
+  const from = core.ai.requests.length;
+  assert.equal(await me.talk('Call me Rosa.'), 'Done.');
+  assert.match(core.ai.requests.slice(from).at(-1).input.at(-1).output, /^Not done\. The disk of this computer is full/);
+  assert.deepEqual([names(), core.world.names.you.name], [null, null]);
+  await assert.rejects(me.ask('name', { who: 'you', name: 'Rosa' }), { code: 'not-kept' });
+  await me.ask('data.set', { app, data: { n: 1 } }); await H.sleep(400);
+  assert.deepEqual((await me.ask('data.get', { app })).data, { n: 1 });
+  fs.writeFileSync = real;
+  await me.talk('Call me Rosa.'); assert.equal(names(), 'Rosa');
+  await me.ask('know'); assert.deepEqual(H.json(world, 'apps', app, 'data.json'), { n: 1 });
+  assert.ok(!log.some((l) => /fault/.test(l)), log.join());
+});

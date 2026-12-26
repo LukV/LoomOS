@@ -54,8 +54,7 @@ function forget(world, apps, id) {
     }
     if (world.looks.versions.some((v) => cut(v.asked) !== v.asked)) { for (const v of world.looks.versions) v.asked = cut(v.asked); saveLooks(world); }
     // Last: if the power goes halfway, the name is still in the list and can be forgotten again.
-    world.names[who] = { name: null, say: null, spelling: null };
-    world.saveNames();
+    world.saveNames({ ...world.names, [who]: { name: null, say: null, spelling: null } });
   } else if (kind === 'apps' && !part) {
     gone = apps.get(app).because;
     apps.remove(app);

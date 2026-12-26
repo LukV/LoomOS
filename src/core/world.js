@@ -3,7 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
-const { refuse } = require('./fail.js');
+const { Refused, refuse } = require('./fail.js');
 const look = require('./look.js');
 
 const FORMAT = 1;
@@ -26,15 +26,20 @@ function writeSynced(file, content) {
   const fd = fs.openSync(file, 'wx', 0o600);
   try { fs.writeFileSync(fd, content); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
 }
+// A full or failing disk is something she can say, and not a fault inside LoomOS.
+function unkept(err) {
+  const why = { ENOSPC: 'The disk of this computer is full', EDQUOT: 'The disk of this computer is full', EROFS: 'The disk of this computer cannot be written to', EIO: 'The disk of this computer has a fault' }[err.code];
+  return why ? new Refused('not-kept', `${why}, so I could not keep that. What I had is still there.`) : err;
+}
 // W5: beside the old one, forced to disk, then in its place in one step.
 function save(file, content) {
   const dir = path.dirname(file);
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const beside = path.join(dir, `${UNFINISHED}${crypto.randomBytes(4).toString('hex')}-${path.basename(file)}`);
   try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
     writeSynced(beside, typeof content === 'string' ? content : `${JSON.stringify(content, null, 2)}\n`);
     fs.renameSync(beside, file);
-  } catch (err) { fs.rmSync(beside, { force: true }); throw err; }
+  } catch (err) { fs.rmSync(beside, { force: true }); throw unkept(err); }
   syncFolder(dir);
 }
 // The same for a whole folder: { 'app.json': {...}, 'versions/1/index.html': '...' }
@@ -47,7 +52,7 @@ function saveFolder(dir, files) {
     for (const d of walk(beside).folders) syncFolder(d);
     syncFolder(beside);
     fs.renameSync(beside, dir);
-  } catch (err) { fs.rmSync(beside, { recursive: true, force: true }); throw err; }
+  } catch (err) { fs.rmSync(beside, { recursive: true, force: true }); throw unkept(err); }
   syncFolder(parent);
 }
 function walk(dir) {
@@ -191,19 +196,20 @@ class World {
     this.look = look.clean(values || look.CLAY).look;
   }
 
-  saveNames() { save(this.file('names.json'), this.names); }
-  saveWorld() { save(this.file('world.json'), this.world); }
+  // What she knows is what is on the disk: when keeping it fails, nothing has changed.
+  saveNames(names = this.names) { save(this.file('names.json'), names); this.names = names; }
+  saveWorld(world = this.world) { save(this.file('world.json'), world); this.world = world; }
 
   // Called at the first words from the person: starting the computer is not yet meeting.
-  meet() { if (!this.world.met) { this.world.met = this.stamp(); this.saveWorld(); } }
+  // On a full disk the conversation goes on, and it is tried again at the next words.
+  meet() { if (!this.world.met) try { this.saveWorld({ ...this.world, met: this.stamp() }); } catch (err) { if (!err.refused) throw err; } }
   get hasMet() { return Boolean(this.world.met); }
   // A world in which nothing happened may be replaced by a packed one, although it is awake (W14).
   get isEmpty() { return !this.world.met && !this.names.you.name && !this.names.her.name && !fs.existsSync(this.file('apps')); }
 
   setState(state) {
     if (!['awake', 'asleep'].includes(state)) refuse('bad-value', 'A world is awake or asleep.');
-    this.world.state = state;
-    this.saveWorld();
+    this.saveWorld({ ...this.world, state });
   }
 
   // `typed`: the person wrote it, so the spelling is sure. Heard names never change a sure spelling,
@@ -215,19 +221,19 @@ class World {
     const old = this.names[who];
     if (old.spelling === 'sure' && old.name !== name && !typed && !another) return { ...old, kept: true };
     const same = old.name !== null && old.name.toLowerCase() === name.toLowerCase();
-    this.names[who] = {
+    this.saveNames({ ...this.names, [who]: {
       name,
       say: (typeof say === 'string' && say.trim().slice(0, 80)) || (old.say && (same || alike(old.name, name)) ? old.say : null),
       spelling: typed || sure || (same && old.spelling === 'sure') ? 'sure' : 'guess',
-    };
-    this.saveNames();
+    } });
     return this.names[who];
   }
 
   setVoiceId(id) {
     if (id !== null && !/^[A-Za-z0-9_-]{1,100}$/.test(id)) refuse('bad-value', 'That does not look like a voice id.');
-    this.voice = { ...this.voice, id };
-    save(this.file('voice.json'), this.voice);
+    const voice = { ...this.voice, id };
+    save(this.file('voice.json'), voice);
+    this.voice = voice;
   }
 
   files() {

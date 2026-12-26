@@ -48,7 +48,7 @@ Leaving her turns the computer off. Hold Esc while starting for a text only or a
     npm install && npm start      # in a window. npm run kiosk for the full screen
     npm run loom key              # paste the key here, and also: npm run loom voice <id>
 
-This needs [Node](https://nodejs.org) 18 or newer. The Mac asks once whether the microphone may be used, and may name your terminal or Electron
+This needs [Node](https://nodejs.org) 18 or newer. The first start fetches Electron, about 120 MB. The Mac asks once whether the microphone may be used, and may name your terminal or Electron
 instead of LoomOS. If you said no: System Settings, Privacy & Security, Microphone.
 
 To bring her along, type `pack` in the terminal on the old computer. That makes one file, `her.loom`, locked with a passphrase.
