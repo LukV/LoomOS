@@ -9,3 +9,4 @@
 | X5 | The file system of the stick needs more than its journal to be mended | It is mended with every question answered yes. She then says which files are missing (W7). Before, she started without her world | `loomos-world` |
 | X6 | A key beside the encrypted partition that does not fit | When a passphrase exists, the power went while it was being set: the passphrase is asked and the key removed. Otherwise the partition is called damaged and left alone | `loomos-world` |
 | X7 | Two lights of the same user at once | Both show her and both work, only one carries the voice. The other says nothing about it | `startVoice` in `core/core.js` |
+| X8 | How far back the text view shows | The last 600 pieces, about a few hundred lines. With 3000 the page took over 250 MB in a long day | `MOST` in `app/view.js` |
