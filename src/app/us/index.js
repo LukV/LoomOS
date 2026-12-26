@@ -9,14 +9,16 @@ const { WebContentsView, session } = require('electron');
 const { pathToFileURL } = require('node:url');
 
 const HERE = pathToFileURL(__dirname + path.sep).href;
+const FONTS = pathToFileURL(path.join(__dirname, '../fonts') + path.sep).href;
 const PAGE = `${HERE}us.html`;
 const CHANGES = ['forgotten', 'names', 'made', 'put-back', 'app.closed', 'key.changed', 'voice.changed', 'trouble', 'back', 'world'];
 
 function openUs({ core, bounds, onClose = () => {}, hour = null }) {
   const own = session.fromPartition('loomos-us');     // in memory: nothing is kept outside the world
+  own.setSpellCheckerLanguages([]);
   own.setPermissionRequestHandler((_wc, _what, allow) => allow(false));
   own.setPermissionCheckHandler(() => false);
-  own.webRequest.onBeforeRequest(({ url }, go) => go({ cancel: !url.startsWith(HERE) }));
+  own.webRequest.onBeforeRequest(({ url }, go) => go({ cancel: !url.startsWith(HERE) && !url.startsWith(FONTS) }));
 
   const view = new WebContentsView({ webPreferences: {
     preload: path.join(__dirname, 'preload.js'), session: own, sandbox: true, contextIsolation: true, nodeIntegration: false, spellcheck: false, webviewTag: false,
@@ -33,7 +35,7 @@ function openUs({ core, bounds, onClose = () => {}, hour = null }) {
     know: () => core.ask('know'),
     file: ({ path: file }) => core.ask('file', { path: String(file) }),
     look: async () => ({ look: (await core.ask('look')).look, hour }),
-    computer: async () => { const s = await core.ask('status'); return { internet: s.system.internet, network: s.system.network, key: s.key, trouble: s.trouble }; },
+    computer: async () => { const s = await core.ask('status'); return { internet: s.system.internet, network: s.system.network, stick: s.system.stick, key: s.key, trouble: s.trouble }; },
     forget: async ({ what }) => { const r = await core.ask('forget', { what: String(what) }); asked = String(what); return { text: r.text }; },
     // Only after the question was shown for the same thing (A40).
     'forget.sure': async ({ what }) => {

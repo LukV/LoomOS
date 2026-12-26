@@ -9,6 +9,7 @@ exports.key = () => process.env.LOOMOS_KEY_FILE
   || path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config'), 'loomos', 'key');
 exports.log = () => process.env.LOOMOS_LOG
   || path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'loomos', 'core.log');
+exports.toldStick = () => path.join(path.dirname(exports.log()), 'told-about-the-stick');
 exports.socket = () => process.env.LOOMOS_SOCKET
   || path.join(process.env.XDG_RUNTIME_DIR || `/tmp/loomos-${process.getuid()}`, process.env.XDG_RUNTIME_DIR ? 'loomos' : '', 'core.sock');
 

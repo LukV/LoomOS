@@ -1,10 +1,14 @@
 'use strict';
 // The conversation: one, whichever client speaks (C22). It lives in memory and is gone when they leave (W1).
+const fs = require('node:fs');
+const path = require('node:path');
+const paths = require('./paths.js');
 const C = require('./character.js');
 const { TOOLS, run } = require('./tools.js');
 
 const SILENCE = [6000, 40000];   // C16: after her first line, and after that question
 const RETRY = 5000;
+const CALM = 60_000;             // after a minute without a word the first meeting counts as over (W10)
 const MOST_STEPS = 6;            // tool rounds in one turn
 const WORDS = 40;                // C2
 
@@ -30,8 +34,8 @@ function shorten(text) {
 }
 
 class Talk {
-  constructor(core, { silence = SILENCE, retry = RETRY, voiceTime = 15_000, random } = {}) {
-    Object.assign(this, { core, silence, retry, voiceTime });
+  constructor(core, { silence = SILENCE, retry = RETRY, voiceTime = 15_000, calm = CALM, random } = {}) {
+    Object.assign(this, { core, silence, retry, voiceTime, quietFor: calm });
     this.turns = [];          // what was said, for the clients
     this.history = [];        // the same for the model, with notes on what happened in between
     this.opened = false;      // her first line has been said
@@ -56,7 +60,7 @@ class Talk {
   async begin() {
     if (this.opened || this.opening || this.closed) return;
     this.opening = true;
-    const reason = await this.core.ai.ready();
+    const reason = await this.core.reason(await this.core.ai.ready());
     if (this.closed || this.opened || !this.opening) return;
     this.opening = false;
     if (reason) return this.lose(reason, true);
@@ -72,6 +76,38 @@ class Talk {
     const { missing } = this.core.world;
     if (missing.length) this.say(C.missing([...new Set(missing.map((m) => m.what))]), 'stored');
     this.core.world.missing = [];
+    this.tellStick().catch((err) => this.core.logFault(err));
+  }
+
+  // ---- What they have to know about the stick (W10)
+
+  // That nothing is kept: at once. That a lost stick can be read: once, after the meeting.
+  async tellStick() {
+    const { stick } = await this.core.system.status();
+    if (this.closed) return;
+    if (stick === 'lost') return this.tell(C.STORED['nothing-kept']);
+    if (stick !== 'open' || fs.existsSync(paths.toldStick())) return;
+    this.owes = true;
+    if (this.first) this.waitForCalm(); else await this.tellOpen();
+  }
+  // The meeting is over when it has been quiet for a while. Until then nothing about sticks.
+  waitForCalm() {
+    clearTimeout(this.calm);
+    if (this.owes && !this.closed) this.calm = setTimeout(() => this.tellOpen().catch((err) => this.core.logFault(err)), this.quietFor).unref();
+  }
+  async tellOpen() {
+    const { core } = this;
+    if (!core.world.hasMet || this.danger || this.running || this.trouble || core.open || core.making()) return this.waitForCalm();
+    if ((await core.system.status()).stick !== 'open' || this.closed) { this.owes = false; return; }
+    this.owes = false;
+    this.tell(C.STORED['stick-open']);
+    const file = paths.toldStick();        // beside the log and not in the world, because it is about this stick
+    fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+    fs.writeFileSync(file, '', { mode: 0o600 });
+  }
+  tell(text) {
+    this.say(text, 'stored');
+    if (this.core.voiceLive()) this.core.emit('voice.note', { how: 'say', text: `(LoomOS) These words are on the screen now: "${text}" Say the same aloud in one sentence, in their language.` });
   }
 
   // `stored` lines come from the computer and are not words of the model, but she did say them.
@@ -87,6 +123,7 @@ class Talk {
     const turn = { n: this.turns.length + 1, who, text, via };
     this.turns.push(turn);
     this.history.push({ role: who === 'you' ? 'user' : 'assistant', content: text });
+    if (this.owes) this.waitForCalm();
     return turn;
   }
   note(text) { this.history.push({ role: 'developer', content: text }); }
@@ -239,7 +276,7 @@ class Talk {
   }
   async tryAgain() {
     if (!this.trouble || this.closed) return;
-    const reason = await this.core.ai.ready();
+    const reason = await this.core.reason(await this.core.ai.ready());
     if (!this.trouble || this.closed) return;
     if (reason) return this.lose(reason, !this.opened);
     this.found();
@@ -267,6 +304,7 @@ class Talk {
     this.closed = true;
     this.abort?.abort();
     clearTimeout(this.timer);
+    clearTimeout(this.calm);
     clearTimeout(this.retrying);
   }
 

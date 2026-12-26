@@ -15,6 +15,8 @@ exports.STORED = {
   'bad-key': "The AI service doesn't accept the key I have. I need another one.",
   busy: "The AI service isn't answering. I'll keep trying.",
   refused: "Something went wrong and I couldn't answer that. Say it again?",
+  'nothing-kept': "There is no room for me on this stick, so I can't keep anything. When this computer stops, I forget it all.",
+  'stick-open': 'Something about this stick: whoever finds it can read what I keep, until you choose a passphrase. Press Ctrl+Alt+T and type passphrase.',
   asleep: 'I have moved to another computer. This is what stayed behind.',
 };
 exports.missing = (what) => `Something I kept was damaged: ${what.join(', ')}. I set it aside and go on with the rest.`;

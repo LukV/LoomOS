@@ -4,22 +4,31 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, protocol, net, session, powerSaveBlocker, systemPreferences } = require('electron');
 const { execFile, spawn } = require('node:child_process');
 const { EventEmitter } = require('node:events');
-const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
 const { connect } = require('../core/client.js');
 const { CLAY } = require('../core/look.js');
 const { STORED } = require('../core/character.js');
+const { attach } = require('./apps.js');
+const { serveChecks } = require('./check.js');
 
 const ORIGIN = 'loom://shell';
 const windowed = process.argv.includes('--windowed');
 const hour = process.argv.map((a) => /^--hour=([\d.]+)$/.exec(a)).find(Boolean);   // to see the room at another time
-const FRAME = path.join(__dirname, 'apps.js');
 
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');       // she speaks without a click
 // A real origin (rather than file://) so the microphone and audio analysis work.
 protocol.registerSchemesAsPrivileged([{ scheme: 'loom', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
-const PAGES = new Set(['scene.html', 'scene.js', 'room.js', 'light.js', 'sound.js', 'live.js', 'words.js', 'view.html', 'view.js']);
+const PAGES = new Set(['scene.html', 'scene.js', 'room.js', 'light.js', 'sound.js', 'live.js', 'words.js', 'view.html', 'view.js',
+  'fonts/jost.css', 'fonts/jost-latin.woff2', 'fonts/jost-latin-ext.woff2']);
+
+// W3: every line starts with [shell] and holds a code, never a sentence that may have been said or typed.
+const log = (line) => console.error(`[shell] ${line}`);
+const fault = (err) => `${err?.name} ${err?.code || ''} ${String(err?.stack).split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 4).map((l) => l.trim()).join(' | ')}`;
+// Otherwise Electron would show a box with the error in it, over everything.
+process.on('uncaughtException', (err) => { log(`stopped: ${fault(err)}`); app.exit(1); });
+process.on('unhandledRejection', (err) => log(`fault: ${fault(err)}`));
+
 function serve(request) {
   const url = new URL(request.url), file = url.pathname.slice(1);
   if (url.host !== 'shell' || !PAGES.has(file)) return new Response('Not found', { status: 404 });
@@ -33,7 +42,7 @@ class Core extends EventEmitter {
   async open() {
     for (let wait = 500; ; wait = Math.min(wait * 2, 10_000)) {
       try { this.line = await connect({ can: this.can, start: true }); break; } catch (err) {
-        console.error(`[core] ${err.code || err.message}`);
+        log(`no core yet: ${err.code || err.name}`);
         await new Promise((ok) => setTimeout(ok, wait));
       }
     }
@@ -47,16 +56,22 @@ class Core extends EventEmitter {
     return this.line.ask(type, more);
   }
 }
+// The same hour for the icons, the apps and Us.
+const atHour = (h) => ({ now: () => new Date(new Date().setHours(Math.floor(h), (h % 1) * 60)), openUs: (options) => require('./us').openUs({ ...options, hour: h }) });
 let leaving = false, scene = null, apps = null;
-app.on('before-quit', () => { leaving = true; });
-const core = new Core(['voice', ...(fs.existsSync(FRAME) ? ['apps'] : [])]);
+// Leaving ends the conversation (C22), also when LoomOS is started again within the minute.
+app.on('before-quit', (event) => {
+  if (leaving) return;
+  leaving = true;
+  event.preventDefault();
+  Promise.race([core.ask('leave').catch(() => {}), new Promise((ok) => setTimeout(ok, 700))]).then(() => app.quit());
+});
+const core = new Core(['voice', 'apps']);
 const toScene = (...given) => { if (scene && !scene.isDestroyed()) scene.webContents.send(...given); };
 
 // Her light and the sounds, for whoever draws the apps. The values are limited in the page.
 const light = Object.fromEntries(['shape', 'freeze', 'release', 'step-back'].map((name) => [name, (given = {}) => toScene('light', name, given)]));
 const sound = Object.fromEntries(['play', 'silence'].map((name) => [name, (given = {}) => toScene('sound', name, given)]));
-// Until the frame is there: no apps, and everything goes on.
-const noApps = () => ({ showIcons() {}, hideIcons() {}, open() {}, closeCurrent() {}, onKey: () => false });
 
 // What our own pages may ask. The rest of the protocol is for the terminal and the frame.
 const ALLOWED = new Set(['begin', 'stir', 'tell', 'spoken', 'look', 'key', 'networks', 'network.join',
@@ -144,14 +159,19 @@ function createWindow() {
   win.once('ready-to-show', () => win.show());
   win.on('resize', () => { if (text.shown) text.place(); });
   stay(win.webContents);
-  win.webContents.on('console-message', (e) => console.log(`[scene] ${e.message}`));
+  // Its own notes have a fixed form. Of anything else only the place is written down, because the text may hold what was said.
+  win.webContents.on('console-message', (e) => {
+    if (/^(voice ended|voice did not start|microphone|live): [\w -]{0,60}$/.test(e.message)) log(e.message);
+    else if (e.level === 'error') log(`an error in the page, ${path.basename(e.sourceId || '')}:${e.lineNumber}`);
+  });
   // A crash must never leave a black screen that looks like silence.
-  win.webContents.on('render-process-gone', (_e, details) => { console.error(`[shell] scene stopped: ${details.reason}`); app.exit(1); });
+  win.webContents.on('render-process-gone', (_e, details) => { log(`the page stopped: ${details.reason}`); app.exit(1); });
   win.loadURL(`${ORIGIN}/scene.html`);
   return win;
 }
 
 app.whenReady().then(async () => {
+  session.defaultSession.setSpellCheckerLanguages([]);   // Chromium would download a dictionary, unasked (C23)
   protocol.handle('loom', serve);
   // Only our own pages, and only the microphone.
   const fromScene = (url) => typeof url === 'string' && url.startsWith(ORIGIN);
@@ -167,9 +187,15 @@ app.whenReady().then(async () => {
   core.on('gone', () => toScene('gone', {}));
   core.on('here', () => toScene('here', {}));
   const window = createWindow();
-  apps = fs.existsSync(FRAME) ? require(FRAME).attach({ window, core, light, sound }) : noApps();
+  apps = attach({ window, core, light, sound, ...(hour && atHour(Number(hour[1]))) });
+  // From the first moment, so that no app is shown that did not run out of sight. A core that started again has to be told again.
+  let listening = false;
+  core.on('here', () => {
+    (listening ? core.ask('check.ready') : serveChecks({ core, window })).catch(() => {});
+    listening = true;
+  });
   // The light comes at once. She speaks when the page and the core are both there.
   core.open();
-}).catch((err) => { console.error(`[shell] ${err.stack}`); app.exit(1); });
+}).catch((err) => { log(`did not start: ${fault(err)}`); app.exit(1); });
 app.on('window-all-closed', () => app.quit());
 app.on('quit', () => text.run?.kill());

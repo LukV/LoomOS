@@ -8,7 +8,7 @@ const AGAIN = [1000, 5000, 15_000, 60_000];
 const player = document.getElementById('her');
 const mic = { stream: null, meter: null, raw: 0, floor: 0.004, speech: false };
 const her = { meter: null, peak: 0.12, loud: false, volume: 1, muted: false };
-let light, boot, starting = false, trouble = null, resting = false, wantsNews = false, tries = 0, again = 0, askedFrom = null, lastVoice = performance.now();
+let light, boot, starting = false, trouble = null, resting = false, need = null, tries = 0, again = 0, askedFrom = null, lastVoice = performance.now();
 
 const hour = () => { if (boot.hour !== null) return boot.hour; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
 async function ask(type, more) {
@@ -78,7 +78,12 @@ async function begin() {
     const { look } = await ask('look');
     light.setLook(look); Words.setLook(look, hour);
     await Sound.audio.resume();
-    if (!await openMicrophone()) { await ask('begin'); retry(15_000); return; }
+    if (!await openMicrophone()) {
+      const { trouble: code } = await ask('begin');
+      if (code && !trouble) EVENTS.trouble({ code, text: boot.stored[code] });
+      retry(15_000);
+      return;
+    }
     light.gathering = true;
     await live.start(mic.stream);
     tries = 0; trouble = null;
@@ -86,7 +91,9 @@ async function begin() {
   } catch (err) {
     console.log(`voice did not start: ${err.code || err.name}`);
     if (['asleep', 'newer-world', 'older-world'].includes(err.code)) return Words.show(err.message, { stays: true });
-    if (trouble || ['no-key', 'bad-key', 'unreachable'].includes(err.code)) return;   // the core says so, tries again and tells us with `back`
+    // The core says so, tries again and tells us with `back`. If it said so before this page was there, we say it ourselves.
+    if (!trouble && ['no-key', 'bad-key', 'unreachable'].includes(err.code)) EVENTS.trouble({ code: err.code, text: boot.stored[err.code] });
+    if (trouble) return;
     if (err.code !== 'busy') {
       ask('begin').catch(() => {});                                                  // she greets in text
       if (tries === 1) Words.show(boot.stored.lost);
@@ -99,21 +106,31 @@ function rest() { resting = true; live.stop(); }
 
 async function giveKey(text) {
   const key = await Words.typed(text, { secret: true });
-  if (!key) return;
+  if (!key?.trim()) return;
   try { await ask('key', { key }); if (trouble) Words.show('One moment.'); } catch (err) { giveKey(err.message); }
 }
 // C27: the password goes to the system and nowhere else.
 async function giveNetwork(text) {
   let networks;
-  try { ({ networks } = await ask('networks')); } catch { return Words.show(text, { stays: true }); }
-  if (!networks?.length) return Words.show(text, { stays: true });
-  const i = await Words.chosen(text, networks.map((n) => n.name));
-  if (i === null || i === undefined) return;
-  const { name, locked } = networks[i];
-  const password = locked ? await Words.typed(`The password of ${name}.`, { secret: true }) : '';
+  Words.show(text, { stays: true });
+  const mine = need;
+  try { ({ networks } = await ask('networks')); } catch (err) { if (need === mine) Words.show(err.code === 'no-wifi' ? `${text} ${err.message}` : text, { stays: true, alone: true }); return; }
+  if (need !== mine) return;               // it came back while looking
+  if (!networks.length) return Words.show(`${text} I see no Wi-Fi here. A cable works too.`, { stays: true, alone: true });
+  const i = await Words.chosen(text, networks.map((n) => (n.current ? `${n.name} (in use)` : n.name)));
+  if (i === null) return;
+  joinNetwork(networks[i], `The password of ${networks[i].name}.`);
+}
+async function joinNetwork({ name, locked }, text) {
+  const password = locked ? await Words.typed(text, { secret: true }) : '';
   if (password === null) return;
-  Words.show('One moment.', { stays: true });
-  try { await ask('network.join', { name, password }); } catch (err) { giveNetwork(err.message); }
+  const mine = need;
+  Words.show('One moment.', { stays: true, alone: true });
+  try { await ask('network.join', { name, ...(password && { password }) }); } catch (err) {
+    if (need !== mine) return;
+    return err.code === 'wrong-password' ? joinNetwork({ name, locked }, err.message) : giveNetwork(err.message);
+  }
+  if (need === mine) begin();              // on it. What is missing next, such as the key, comes by itself
 }
 async function type(first) {
   const text = await Words.typed('', { first });
@@ -135,16 +152,16 @@ const EVENTS = {
   trouble({ code, text }) {
     trouble = code;
     if (live.on) live.stop();
-    if (/key/.test(code)) giveKey(text || boot.stored[code]);
-    else if (text === boot.stored.unreachable) giveNetwork(text);
-    else if (text) Words.show(text, { stays: true });
+    need = /key/.test(code) ? () => giveKey(text || boot.stored[code]) : text === boot.stored.unreachable ? () => giveNetwork(text) : null;
+    if (need) need(); else if (text) Words.show(text, { stays: true });
   },
-  back() { trouble = null; Words.hide(); begin(); },
+  back() { trouble = need = null; Words.hide(); begin(); },
+  icons({ show }) { light?.lift(show); },
   'voice.note': (m) => live.exchange?.note(m),
   left() { rest(); mic.left = true; Words.hide(); },
   world({ state }) { live.stop(); if (state === 'awake') { Words.hide(); begin(); } else Words.show(state === 'asleep' ? boot.stored.asleep : 'I cannot read this world.', { stays: true }); },
-  gone() { live.stop(); },
-  here() { trouble = null; begin(); },
+  gone() { live.stop(); light?.lift(false); },
+  here() { trouble = need = null; begin(); },
 };
 for (const [type, f] of Object.entries(EVENTS)) window.loom.on(type, f);
 window.loom.on('light', (name, given) => light?.[name === 'step-back' ? 'stepBack' : name](given));
@@ -157,6 +174,7 @@ window.addEventListener('pointerdown', wakeUp);
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || Words.asking) return;
   wakeUp();
+  if (need) { e.preventDefault(); return need(); }     // put away with Escape, and wanted again
   if (e.key.length !== 1 || e.key === ' ') return;
   e.preventDefault();
   ask('stir').catch(() => {});

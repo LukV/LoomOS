@@ -17,7 +17,7 @@
 //   onKey(input)       a key pressed while the app had the focus. The app itself gets no keys or pointer (A19)
 const { WebContentsView, session, app } = require('electron');
 const { Worker } = require('node:worker_threads');
-const os = require('node:os'), path = require('node:path');
+const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
 
 const KB = 1024, MB = 1024 * KB;
 const LIMITS = Object.freeze({
@@ -35,6 +35,8 @@ const LIMITS = Object.freeze({
 });
 
 const PAGE = 'loom-app:page';
+// The type of LoomOS is handed to the page, because the page itself may load nothing (A6).
+const FONTS = ['jost-latin-ext', 'jost-latin'].map((name) => fs.readFileSync(path.join(__dirname, 'fonts', `${name}.woff2`)));
 const POLICY = [
   "default-src 'none'", "script-src 'unsafe-inline'", "style-src 'unsafe-inline'", 'img-src data:',
   // default-src does not cover these.
@@ -218,7 +220,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
 
   // What the caller passes in must never keep us from closing.
   const safely = (fn, ...args) => {
-    try { if (fn) fn(...args); } catch (error) { console.error(`[frame] callback failed: ${error.name}`); }
+    try { if (fn) fn(...args); } catch (error) { console.error(`[shell] apps: a callback failed: ${error.name}`); }
   };
   const problem = (text) => safely(onProblem, String(text).slice(0, 300));
   const tell = (event) => { if (!wc.isDestroyed()) wc.send('loom:event', event); };
@@ -302,6 +304,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
     try { os.setPriority(pid, 10); } catch { /* it had just ended */ }
     if (!guardApp(pid)) close('too many apps are open');
   };
+  wc.on('dom-ready', () => { if (!wc.isDestroyed()) wc.send('loom:fonts', FONTS); });
   wc.on('did-start-navigation', guarded);
   wc.on('did-navigate', guarded);
 

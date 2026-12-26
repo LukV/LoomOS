@@ -152,6 +152,11 @@ function fileRows() {
 // ---- This computer
 
 const TROUBLE = { 'bad-key': 'The AI service does not accept it.', 'no-key': '', unreachable: 'The AI service cannot be reached.', busy: 'The AI service is not answering.' };
+const STICK = {
+  open: ['Not locked', 'This stick. Whoever finds it can read what I keep, until you type passphrase in the terminal (Ctrl+Alt+T).'],
+  sealed: ['Locked with your passphrase', 'This stick'],
+  lost: ['Nothing is kept', 'There is no room for me on this stick.'],
+};
 let typing = false;
 async function computer() {
   if (typing) return;
@@ -159,7 +164,7 @@ async function computer() {
   if (typing) return;
   const line = (value, under, ...more) => make('li', {}, make('div', {}, make('div', { className: 'value', textContent: value }), make('small', { textContent: under })), ...more);
   const internet = c.internet === null ? 'Not known' : c.internet ? `Connected${c.network ? ` to ${c.network}` : ''}` : 'Not connected';
-  $('computer').replaceChildren(line(internet, 'Internet'),
+  $('computer').replaceChildren(line(internet, 'Internet'), ...(STICK[c.stick] ? [line(...STICK[c.stick])] : []),
     line(c.key ? 'There is a key' : 'No key yet', ['Key for the AI service. It stays on this computer and is never shown.', TROUBLE[c.trouble]].filter(Boolean).join(' '),
       button(c.key ? 'Replace' : 'Give one', 'key', () => newKey(c.key))));
 }

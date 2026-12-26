@@ -35,7 +35,7 @@
       this.gathering = false;              // the lines draw together before she speaks
       this.reduced = reduced;
       this.t = 0; this.wake = 0; this.you = 0; this.her = 0; this.gather = 0;
-      this.curl = new Way(0); this.size = new Way(0.5); this.warmth = new Way(0); this.aside = new Way(0);
+      this.curl = new Way(0); this.size = new Way(0.5); this.warmth = new Way(0); this.aside = new Way(0); this.up = new Way(0);
       this.frozen = false;
       this.yours = new Float32Array(KEEP); this.hers = new Float32Array(KEEP); this.head = 0; this.carry = 0;
       this.setLook(look);
@@ -68,12 +68,15 @@
     // For apps with a picture of their own (A31): she becomes a small line at the bottom.
     stepBack({ back = true, seconds = 1.5 } = {}) { this.aside.go(back ? 1 : 0, clamp(Number(seconds) || 1.5, 0.8, 10)); }
 
+    // She makes room for the icons below her.
+    lift(up) { this.up.go(up ? 1 : 0, this.reduced ? 1.6 : 0.9); }
+
     // ---- Time
 
     step(dt) {
       const still = this.frozen;
       if (!still) for (const way of [this.curl, this.size, this.warmth]) way.step(dt);
-      this.aside.step(dt);
+      this.aside.step(dt); this.up.step(dt);
       if (!still) this.t += dt * this.look.movement.speed * (this.reduced ? 0.4 : 1);
       const { you, her } = this.heard, g = this.gathering ? 1 : 0;
       this.you += (you - this.you) * Math.min(1, dt * (you > this.you ? 9 : 2.8));
@@ -138,8 +141,8 @@
       if (vis <= 0) return;
       const dark = Math.max(this.painted.room.dark, 1 - smooth(wake * 1.4));
 
-      const m = smooth(this.curl.v * (1 - this.aside.v)), aside = smooth(this.aside.v);
-      const U = Math.min(H, W * 0.9) * mix(1, 0.22, aside), cy = mix(H / 2, H * 0.95, aside), gather = this.gather;
+      const m = smooth(this.curl.v * (1 - this.aside.v)), aside = smooth(this.aside.v), up = this.up.v;
+      const U = Math.min(H, W * 0.9) * mix(1, 0.22, aside), cy = mix(mix(H / 2, H * 0.25, up), H * 0.95, aside), gather = this.gather;
       const less = reduced ? 0.5 : 1;
 
       g.setTransform(d, 0, 0, d, 0, 0);
@@ -161,7 +164,7 @@
         g.save(); g.translate(W / 2, cy); g.scale(1, 0.7); g.fillStyle = G; g.fillRect(-r, -r, 2 * r, 2 * r); g.restore();
       }
 
-      const R = Math.min(W, H) * (0.12 + 0.26 * this.size.v), L = mix(W, 2 * Math.PI * R, smooth(m * 1.15)), th = 2 * Math.PI * m;
+      const R = Math.min(W, H) * (0.12 + 0.26 * this.size.v) * mix(1, 0.42, up), L = mix(W, 2 * Math.PI * R, smooth(m * 1.15)), th = 2 * Math.PI * m;
       const X = [], Y = [], NX = [], NY = [], O = [], ya = [], ha = [];
       for (let i = 0; i <= POINTS; i++) {
         const u = i / POINTS - 0.5, x = u * 2, q = Math.abs(x), s = Math.min(1, Math.sqrt(x * x + 0.012)), an = th * u;

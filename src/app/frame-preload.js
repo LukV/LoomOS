@@ -81,6 +81,11 @@ if (process.isMainFrame) {
   const first = process.argv.find((arg) => arg.startsWith('--loom-style='));
   if (first) dress(decodeURIComponent(first.slice(13)));
   ipcRenderer.on('loom:style', (_e, css) => dress(css));
+  // The first holds the rarer letters, the second the ordinary ones.
+  ipcRenderer.on('loom:fonts', (_e, [rare, plain]) => {
+    globalThis.document.fonts.add(new FontFace('Jost', rare, { unicodeRange: 'U+100-2AF, U+1E00-1EFF, U+2020, U+20BD' }));
+    globalThis.document.fonts.add(new FontFace('Jost', plain, { unicodeRange: 'U+0-FF, U+131, U+152-153, U+2C6-2DC, U+300-308, U+2013-201F, U+2022-2215' }));
+  });
 
   ipcRenderer.on('loom:there', () => ipcRenderer.send('loom:here'));
   ipcRenderer.on('loom:event', (_e, event) => {

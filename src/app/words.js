@@ -14,10 +14,10 @@
   }
   const line = (text) => { const p = document.createElement('p'); p.textContent = text; return p; };
   // `stays`: until something else comes. Otherwise as long as it takes to read.
-  function show(text, { stays = false } = {}) {
+  function show(text, { stays = false, alone = false } = {}) {
     if (open) { open.message.textContent = text; return paint(); }
     // Two things said right after each other are both read.
-    const together = box.classList.contains('shown') && performance.now() - since < 3000 && box.querySelectorAll('p').length < 3 && box.lastChild?.textContent !== '…';
+    const together = !alone && box.classList.contains('shown') && performance.now() - since < 3000 && box.querySelectorAll('p').length < 3 && box.lastChild?.textContent !== '…';
     if (together) box.append(line(text)); else box.replaceChildren(line(text));
     since = performance.now();
     box.classList.add('shown');
@@ -48,14 +48,15 @@
     Object.assign(input, { type: secret ? 'password' : 'text', value: first, autocomplete: 'off', spellcheck: false });
     input.setAttribute('aria-label', text || 'Say something');
     form.append(input);
-    form.onsubmit = (e) => { e.preventDefault(); mine.done(input.value.trim()); };
+    form.onsubmit = (e) => { e.preventDefault(); mine.done(secret ? input.value : input.value.trim()); };   // a password may start or end with a space
     return { element: form, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); hide(); } } };
   });
   // One of a list, with the arrow keys and Enter. Nothing depends on a mouse.
   const chosen = (text, names) => ask(text, (mine) => {
     const ul = document.createElement('ul');
     let at = 0;
-    const mark = () => [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at));
+    const from = () => Math.min(Math.max(0, at - 3), Math.max(0, names.length - 7));                   // seven at a time
+    const mark = () => [...ul.children].forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.hidden = i < from() || i >= from() + 7; });
     ul.append(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
     mark();
     return { element: ul, key: (e) => {

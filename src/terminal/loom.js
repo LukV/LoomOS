@@ -33,6 +33,11 @@ const HELP = `Type to talk to her. These lines are for LoomOS itself:
 
 Start a line with a space to say one of these words to her.`;
 
+const STICK = {
+  open: 'This stick is not locked. Whoever finds it can read what she keeps. To lock it: passphrase',
+  sealed: 'This stick is locked with your passphrase.',
+  lost: 'There is no room for her on this stick. Nothing is kept.',
+};
 const inside = process.env.LOOMOS_VIEW === '1';   // shown by the graphical layer, which understands the colours and conceals after \x1b[8m
 const tty = (process.stdout.isTTY || inside) && !('NO_COLOR' in process.env) && process.env.TERM !== 'dumb';
 const paint = (rgb) => (s) => (tty ? `\x1b[38;2;${rgb}m${s}\x1b[39m` : s);
@@ -126,6 +131,7 @@ const COMMANDS = [
   [/^status$/i, async () => {
     const s = await core.ask('status');
     note([`LoomOS ${s.version}. World: ${s.world}. Key: ${s.key ? 'there is one' : 'none'}. Voice: ${s.voice ? 'on' : 'off'}. Screen: ${s.screen ? 'yes' : 'no'}.`,
+      ...(STICK[s.system.stick] ? [STICK[s.system.stick]] : []),
       s.system.internet === null ? 'Internet: not known.' : `Internet: ${s.system.internet ? 'yes' : 'no'}.`,
       `Sent since LoomOS started: ${s.sent.requests} times, ${size(s.sent.bytes)}${s.sent.last ? `, last to ${s.sent.last.to}: ${s.sent.last.what}` : ''}.`].join('\n'));
   }],

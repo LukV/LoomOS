@@ -89,7 +89,10 @@ class Core {
 
   // ---- The conversation
 
-  async begin() { this.awake(); await this.talk.begin(); }   // returns once she has greeted, or cannot
+  // Returns once she has greeted, or with the reason why she cannot.
+  async begin() { this.awake(); await this.talk.begin(); return { trouble: this.talk.trouble }; }
+  // Without internet nobody can have a key looked at, so that is asked for first (C27).
+  async reason(code) { return code === 'no-key' && (await this.system.status()).internet === false ? 'unreachable' : code; }
   hear(text, via, how) {
     this.awake();
     text = String(text || '').trim();
@@ -101,6 +104,7 @@ class Core {
     if (!this.talk) return;
     this.stopMaking();
     this.checker.stop();
+    this.hideApps();
     this.closeApp({ why: 'left', quiet: true });
     this.stopVoice();
     this.talk.close();
@@ -304,6 +308,7 @@ class Core {
       return { sdp: answer, speaksFirst };
     } catch (err) {
       if (this.voice === client) this.voice = null;
+      err.code = await this.reason(err.code);
       if (speaksFirst) this.giveUpOpening(talk, err.code);
       // The voice cannot come back by itself, so the core says so once and keeps trying (C26).
       else if (['unreachable', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);

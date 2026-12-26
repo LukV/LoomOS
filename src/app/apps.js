@@ -29,7 +29,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
   let byKey = false;
   const tooHeavy = new Set(); // pages that held her light. They do not get a second chance until LoomOS starts again
 
-  const logged = (what) => (err) => { if (!['gone', 'nothing-open'].includes(err?.code)) console.error(`[apps] ${what}: ${err?.code || err?.name}`); };
+  const logged = (what) => (err) => { if (!['gone', 'nothing-open'].includes(err?.code)) console.error(`[shell] apps: ${what}: ${err?.code || err?.name}`); };
   const quietly = (type, more) => core.ask(type, more).catch(logged(type));
 
   // ---- The shelf
@@ -123,7 +123,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
     let next;
     try { next = m.app === 'us' ? await makeUs(mine) : await makeSealed(mine, m.needs); } catch (err) {
       if (mine.cancelled) return;
-      console.error(`[apps] ${m.app === 'us' ? 'us' : 'an app'} did not open: ${err.message}`);
+      console.error(`[shell] apps: ${m.app === 'us' ? 'us' : 'an app'} did not open: ${/^The app did not open: ([\w ().-]+)\.$/.exec(err.message)?.[1] || err.code || err.name}`);
       opening = null;
       leave();
       draw();
@@ -155,14 +155,14 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       id: mine.app, html, needs, style: css, light, sound, window, bounds: { x: 0, y: 0, width, height },
       store: { get: async (id) => (await core.ask('data.get', { app: id })).data, set: (id, data) => core.ask('data.set', { app: id, data }) },
       onDone: () => { if (shown === it) closeCurrent('done'); },
-      onProblem: () => { if (!wrong++) console.error('[apps] the open app has an error in it'); },
+      onProblem: () => { if (!wrong++) console.error('[shell] apps: the open app has an error in it'); },
       onKey,
       onEnd(reason) {
         if (reason === 'slows her light') tooHeavy.add(key);
         if (!it || shown !== it || it.replaced) return; // it never got as far as the screen, or it was ended here
         shown = null;
         draw();
-        console.error(`[apps] the open app was ended: ${reason}`);
+        console.error(`[shell] apps: the open app was ended: ${reason}`);
         quietly('app.failed', { app: mine.app });
       },
     });
@@ -184,6 +184,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
     const wc = view.webContents;
     const stop = () => {
       if (!window.isDestroyed()) window.contentView.removeChildView(view);
+      light['step-back']?.({ back: false });
       if (!wc.isDestroyed()) wc.close();
     };
     if (mine.cancelled) { stop(); return null; }
@@ -197,7 +198,8 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       quietly('app.failed', { app: 'us' });
     });
     window.contentView.addChildView(view);
-    return { ...pick(mine), view, stop: async () => stop() };
+    // The page leaves the bottom of the screen to her.
+    return { ...pick(mine), view, start: () => light['step-back']?.({ back: true }), stop: async () => stop() };
   }
   const pick = ({ app, name, version }) => ({ app, name, version });
 

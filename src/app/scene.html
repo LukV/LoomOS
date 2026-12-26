@@ -2,8 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; media-src blob: mediastream:">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src blob: mediastream:">
 <title>LoomOS</title>
+<link rel="stylesheet" href="fonts/jost.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
@@ -15,6 +16,7 @@
   input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1.2px solid; outline: none; width: min(24em, 70vw); text-align: center; padding: .2em; }
   ul { list-style: none; margin: 0; padding: 0; }
   li { padding: .25em .8em; border: 1.2px solid transparent; border-radius: 1em; }
+  [hidden] { display: none; }
   li[aria-selected=true] { border-color: currentColor; }
 </style>
 </head>
