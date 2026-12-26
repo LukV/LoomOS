@@ -86,9 +86,11 @@ def writes():
     fresh(at("stick.img")); base = at("base.img"); subprocess.run(["cp", "--sparse=always", at("stick.img"), base], check=True)
     # The running system is not looked at again, and leaving it out makes a hundred sticks fit on this disk.
     with open(base, "r+b") as f:
-        found = subprocess.run(["grep", "-aobUPm1", r"^hsqs|\x00hsqs", base], capture_output=True).stdout
-        start = int(found.split(b":")[0]) + 1; f.seek(start); assert f.read(4) == b"hsqs"
-        f.seek(start + 40); used = struct.unpack("<Q", f.read(8))[0]
+        found = subprocess.run(["grep", "-aobUP", r"hsqs", base], capture_output=True).stdout; start = used = 0
+        for l in found.splitlines():      # the same four letters can stand anywhere, so take the one that is a whole system
+            f.seek(int(l.split(b":")[0])); head = f.read(48)
+            if len(head) == 48 and head[28:30] == b"\4\0" and 1e8 < struct.unpack("<Q", head[40:])[0] < SIZE: start, used = f.tell() - 48, struct.unpack("<Q", head[40:])[0]
+        assert used, "the system is not found in the image"
     subprocess.run(["fallocate", "-p", "-o", str(start), "-l", str(used), base], check=True)
     if os.path.exists(at("log")): os.remove(at("log"))
     open(at("log"), "w").close()
@@ -116,9 +118,10 @@ def writes():
     f = open(at("log"), "rb")
     for part in range(0, len(cuts), 40):
         some = cuts[part:part + 40]
-        with open(at("slots.img"), "wb") as o: o.truncate(SIZE * len(some))
+        room = shutil.disk_usage(work).free; assert room > 10e9, f"only {room // 10**9} GB free on this disk, and that must not run full"
+        with open(at("slots.img"), "wb") as o: o.truncate(SIZE * len(some) + 2 * 1048576)      # a MB before and after, so that the computer sees no second stick to start from
         for i, cut in enumerate(some):
-            flush = max((j for j in range(cut) if entries[j][2] & 1), default=-1); keep = random.choice([0, 0.5, 0.9, 1]); at0 = i * SIZE
+            flush = max((j for j in range(cut) if entries[j][2] & 1), default=-1); keep = random.choice([0, 0.5, 0.9, 1]); at0 = i * SIZE + 1048576
             subprocess.run(["cp", "--sparse=always", base, at("one.img")], check=True)
             with open(at("one.img"), "r+b") as o:
                 for j in range(cut):
