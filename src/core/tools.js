@@ -61,6 +61,7 @@ function agreedOn(name, given, turns) {
     || (turns[i].text.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => says(s, name) && TO_HER.test(s) && !OF_THEMSELVES.test(s)));
 }
 
+const SPELLS = /spel|(?<!\p{L})(with|met) (an? |een )?\p{L}{1,2}(?!\p{L})|(?<!\p{L})\p{L}(?:[\s,.-]+\p{L}(?!\p{L})){2,}/iu;
 // Gives { result } for her, and { note } to remember when it changed something.
 async function run(core, name, args) {
   const turns = core.talk.turns;
@@ -73,46 +74,50 @@ async function run(core, name, args) {
         if (args.who === 'her' && !agreedOn(args.name, args.agreed, turns)) return { result: `Not kept: ${args.name} is not settled between you as your name. If they only greeted with it, it is probably their own: ask in a few words whose name it is. Otherwise say it yourself first and hear what they think. Copy their words exactly.` };
         const theirs = turns.filter((t) => t.who === 'you');
         const typed = theirs.some((t) => t.via !== 'voice' && ` ${words(t.text)} `.includes(` ${words(args.name)} `));
-        const kept = core.settleName(args.who, { name: args.name, say: args.say, sure: args.spelling_confirmed, typed, another: args.another_name });
+        // Heard is not spelled (C28). It counts as confirmed when they spelled it out, or spoke again after she could have asked.
+        const first = turns.findIndex((t) => t.who === 'you' && says(t.text, args.name));
+        const confirmed = args.spelling_confirmed && (theirs.some((t) => SPELLS.test(t.text)) || (first >= 0 && turns.slice(first).some((t, i, l) => t.who === 'her' && t.text.includes('?') && l.slice(i).some((x) => x.who === 'you'))));
+        const kept = core.settleName(args.who, { name: args.name, say: args.say, sure: confirmed, typed, another: args.another_name });
         if (kept.kept) return { result: `They confirmed the spelling ${kept.name} earlier, so it stays.` };
-        return done(`${args.who === 'you' ? 'Their name' : 'Your name'} is kept: ${kept.name}, spelling ${kept.spelling}.`);
+        return done(`${args.who === 'you' ? 'Their name' : 'Your name'} is kept: ${kept.name}, spelling ${kept.spelling}.`,
+          args.who === 'you' && kept.spelling === 'guess' && first === turns.findLastIndex((t) => t.who === 'you') ? 'If people usually spell this name in more than one way, ask now which it is, in a few words. If not, do not mention it.' : '');
       }
       case 'offer_app': {
         const because = quoted(args.because, turns);
         if (!because) return { result: NOT_THEIRS };
         core.offer(because);
-        return done(`You are offering a breathing app because they said "${because}". Name those words when you offer it.`);
+        return done(`You are offering a breathing app because they said "${because}".`, 'Offer it now, in your own way. Name what it comes from in two or three words of your own, without quoting them, and ask.');
       }
       case 'make_app': {
         const because = quoted(args.because, turns);
         if (!because) return { result: NOT_THEIRS };
         core.makeApp({ because, wish: args.wish });
-        return done('You started making the app. It is not ready yet. LoomOS tells you when it is.');
+        return done('You started making the app. It is not ready yet.', 'Only a few words now, such as "Give me a second." Nothing about what it will be.');
       }
       case 'change_app': {
         const asked = quoted(args.asked, turns);
         if (!asked) return { result: NOT_THEIRS };
         const app = core.changeApp({ app: args.app, asked });
-        return done(`You started on a new version of ${app.name}. It is not ready yet. The version they have stays as it is until then.`);
+        return done(`You started on a new version of ${app.name}. It is not ready yet. The version they have stays as it is until then.`, 'Only a few words now, such as "One moment."');
       }
       case 'put_back': {
         const { app, was, now } = core.putBack({ app: args.app, version: args.version });
-        return done(`${app.name} is back at version ${now}. Version ${was} is still there.`);
+        return done(`${app.name} is back at version ${now}. Version ${was} is still there.`, ...(core.open?.app === app.id ? SEEN : ['A few words, without version numbers.']));
       }
       case 'show_apps':
         if (args.show === false) core.hideApps(); else core.showApps();
-        return done(args.show === false ? 'The icons are gone.' : 'The icons are on the screen.');
+        return done(args.show === false ? 'The icons are gone.' : 'The icons are on the screen.', ...SEEN);
       case 'open_app': {
         const app = core.openApp({ app: args.app });
-        return done(`${app.name} is open on the screen.`);
+        return done(`${app.name} is open on the screen.`, ...(args.app === 'us' ? ['If they asked what you know, give the short version in one sentence, and nothing about the screen.', true] : SEEN));
       }
       case 'close_app':
-        core.closeApp({ why: 'asked' });
-        return done('The app is closed.');
+        // The question about keeping it belongs in this same answer.
+        return done('The app is closed.', ...(core.closeApp({ why: 'asked', byHer: true }) ? [ASK_KEEP] : SEEN));
       case 'forget': {
         const r = core.forgetByVoice(args.what);
         return r.asked ? { result: `Nothing is gone yet. Ask them once: it cannot be undone, and if they made a backup before, that one still has it.` }
-          : done(`Forgotten.${r.remains.length ? ` It is still inside: ${r.remains.join(', ')}. Say so.` : ''} You do not know whether there is a backup. If they made one before, that one still has it.`);
+          : done(`Forgotten.${r.remains.length ? ` It is still inside: ${r.remains.join(', ')}. Say so.` : ''}`, 'Say in a few words that it is gone. A backup was mentioned already.');
       }
       default: return { result: 'There is no such tool.' };
     }
@@ -121,6 +126,9 @@ async function run(core, name, args) {
     return { result: `Not done. ${err.message}` };
   }
 }
-const done = (note) => ({ result: note, note });
+// What happened is remembered, how to speak about it is only for this answer. `seen`: silence is a good answer (her.js).
+const done = (note, how = '', seen = false) => ({ result: how ? `${note} ${how}` : note, note, seen });
+const SEEN = ['They see it. Leave `say` empty, unless they also said something that needs a word.', true];
+const ASK_KEEP = 'It was new, and this is the first time it closed. Ask them, in about four words and in their language, whether to keep it: "Shall I keep this?" If they say no, use forget. Without an answer it stays.';
 
-module.exports = { TOOLS, run, quoted };
+module.exports = { TOOLS, run, quoted, ASK_KEEP };
