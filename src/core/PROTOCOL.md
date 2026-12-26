@@ -97,7 +97,7 @@ The core decides which app is open, the frame draws it. One client with `can: ["
 | `app.change` | `app`, `asked` | Has a new version made. `asked` is in the person's words |
 | `app.put-back` | `app`, `version` (without it: the one before) | `app`, `name`, `was`, `now` |
 | `data.get` | `app` | `data`, or `null` |
-| `data.set` | `app`, `data` | Kept within a second. At most 256 KB. Allowed for a moment after `app.closed`, for what is saved after `stop` |
+| `data.set` | `app`, `data` | Kept within a second. At most 256 KB and 100 lists or objects inside each other. Allowed for a moment after `app.closed`, for what is saved after `stop` |
 
 | Event | With |
 |---|---|
@@ -156,7 +156,7 @@ Events: `names { names }`, `forgotten { id }`, `key.changed`, `voice.changed`. A
 
 | Request | With | Does |
 |---|---|---|
-| `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system`: `{ internet, network, stick }`. `internet` is `null` when it cannot be known. `stick` is `null` on an installed computer, `open` while the key lies beside her world, `sealed` once there is a passphrase, `lost` when the stick has no room and nothing is kept |
+| `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system`: `{ internet, network, stick }`. `internet` is `null` when it cannot be known: the system cannot tell and the AI service was not tried yet. An answer from that service counts as internet. `stick` is `null` on an installed computer, `open` while the key lies beside her world, `sealed` once there is a passphrase, `lost` when the stick has no room and nothing is kept |
 | `networks` | | `networks`: `{ name, strength` 0 to 100`, locked, current }`, strongest first. Takes a few seconds, because it looks again. `no-wifi` when there is nothing to look with |
 | `network.join` | `name`, `password` (left out for an open or a known network) | Returns when it is connected, up to 45 seconds. `wrong-password`, `not-found` or `no-join` otherwise. The password goes to the system only |
 | `passphrase` | `passphrase` | For the stick (W10): replaces the key beside her world. `not-a-stick`, `already-chosen`, `bad-value` (shorter than 8) |
