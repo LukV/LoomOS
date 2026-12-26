@@ -1,0 +1,19 @@
+# boot=loomos: her system is one file on the stick, read only, with changes in memory.
+# The stick is found by the number given to this one image, never by a guess, so no disk of the computer is opened.
+# Only what klibc has can be used here, and losetup (see hooks/loomos).
+mountroot() {
+  for w in $(cat /proc/cmdline); do case $w in loomos.stick=*) id=${w#*=} ;; esac; done
+  modprobe -a loop overlay squashfs vfat nls_cp437 nls_iso8859_1 nls_ascii nls_utf8
+  mkdir -p /run/loomos/stick /run/loomos/system /run/loomos/changes
+  n=0
+  until dev=$(blkid -l -t "UUID=$id" -o device) && [ -n "$dev" ]; do
+    n=$((n+1)); [ $n -lt 120 ] || panic "LoomOS: the stick cannot be read. Try another USB port."
+    sleep 0.5
+  done
+  mount -t vfat -o ro,noatime,umask=077 "$dev" /run/loomos/stick || panic "LoomOS: the stick is damaged."
+  losetup -r /dev/loop0 /run/loomos/stick/loomos/system.squashfs || panic "LoomOS: the stick is damaged."
+  mount -t squashfs -o ro /dev/loop0 /run/loomos/system || panic "LoomOS: the stick is damaged."
+  mount -t tmpfs -o mode=755,size=60% tmpfs /run/loomos/changes
+  mkdir /run/loomos/changes/up /run/loomos/changes/work
+  mount -t overlay -o lowerdir=/run/loomos/system,upperdir=/run/loomos/changes/up,workdir=/run/loomos/changes/work overlay "$rootmnt" || panic "LoomOS: not enough memory."
+}

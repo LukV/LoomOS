@@ -2,19 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; media-src blob: mediastream:">
 <title>LoomOS</title>
+<link rel="stylesheet" href="fonts/jost.css">
 <style>
   html, body { margin: 0; height: 100%; background: #000; overflow: hidden; cursor: none; user-select: none; }
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
-  #tune { position: fixed; left: 24px; bottom: 24px; color: #8a8178; font: 14px/1.6 ui-monospace, monospace; white-space: pre; }
-  #name { position: fixed; left: 0; right: 0; bottom: 48px; text-align: center; color: #a3978c; font: 16px system-ui, sans-serif; opacity: 0; transition: opacity .4s; }
+  /* Colour, type and shade are set from the look and from what is behind them (L12). */
+  #words { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); width: max-content; max-width: min(34em, 76vw); text-align: center; line-height: 1.4; opacity: 0; transition: opacity .5s; border-radius: 1.2em; }
+  /* An app has its own words, mostly below the middle, the icons stand there, and Us leaves only the bottom free. */
+  .app #words, .icons #words { bottom: auto; top: 4vh; }
+  .us #words { bottom: 14px; }
+  .awake #words.shown { opacity: 1; }        /* not while the room is still dark: its colour is not there yet */
+  #words p { margin: 0; overflow-wrap: anywhere; }
+  #words p + *, #words form { margin-top: .7em; }
+  input { font: inherit; color: inherit; background: none; border: 0; border-bottom: 1.2px solid; outline: none; width: min(24em, 70vw); text-align: center; padding: .2em; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: .25em .8em; border: 1.2px solid transparent; border-radius: 1em; }
+  [hidden] { display: none; }
+  li[aria-selected=true] { border-color: currentColor; }
 </style>
 </head>
 <body>
-<canvas id="thread"></canvas>
-<div id="name"></div>
-<div id="tune" hidden></div>
+<canvas></canvas>
+<div id="words" role="status"></div>
+<audio id="her" autoplay></audio>
+<script src="room.js"></script>
+<script src="light.js"></script>
+<script src="sound.js"></script>
+<script src="live.js"></script>
+<script src="words.js"></script>
 <script src="scene.js"></script>
 </body>
 </html>

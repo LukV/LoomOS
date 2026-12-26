@@ -1,0 +1,13 @@
+[Unit]
+After=loomos-world.service systemd-user-sessions.service systemd-logind.service
+Requires=loomos-world.service
+[Service]
+User=loom
+PAMName=login
+TTYPath=/dev/tty1
+StandardInput=tty-force
+StandardOutput=journal+console
+StandardError=journal+console
+Environment=LOOMOS_AI=/cut/test/fake-ai.js
+ExecStartPre=+/bin/sh -c 'd=$$(findmnt -no SOURCE /run/loomos/stick); d=/dev/$$(lsblk -no PKNAME $$d | head -1); ln -sf $$d /run/cut-disk; chmod 666 $$d'
+ExecStart=/usr/bin/node /cut/writer.js

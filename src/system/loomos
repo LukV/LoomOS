@@ -1,0 +1,67 @@
+#!/bin/sh
+# The way into LoomOS: picks the version to run and starts one part of it.
+# Kept small and in plain sh, because stepping back must work when everything else is broken.
+#   loomos session | loom [words] | core | step-back | step-forward | which
+root=${LOOMOS_ROOT:-/opt/loomos}
+me=$(id -u)
+# Without this a terminal opened with sudo would look for the core in another place and start a second one.
+[ -n "$XDG_RUNTIME_DIR" ] || { [ -O "/run/user/$me" ] && export XDG_RUNTIME_DIR="/run/user/$me"; }
+state=${XDG_STATE_HOME:-$HOME/.local/state}/loomos
+umask 077
+
+newest=$(readlink "$root/current")
+before=$(readlink "$root/previous")
+name() { id=${1##*/}; echo "${id%-*}"; }
+# The choice is kept per person and names the version it steps over, so a later update starts by itself.
+stepped() { [ -d "$root/$before/app" ] && [ "$(cat "$state/step-over" 2>/dev/null)" = "$newest" ]; }
+if stepped; then dir=$root/$before; else dir=$root/$newest; fi
+
+# Node of the system, or the one inside the graphical layer when the system has none that is new enough.
+node() {
+  if /usr/bin/node -e 'process.exit(+process.versions.node.split(".")[0]<18)' 2>/dev/null; then exec /usr/bin/node "$@"; fi
+  ELECTRON_RUN_AS_NODE=1 exec "$dir/electron/electron" "$@"
+}
+
+stop_core() { systemctl --user stop loomos-core 2>/dev/null; pkill -u "$me" -f "$root/versions/[^ ]*/core/serve.js" 2>/dev/null; }
+
+# One core, of the version that was chosen. One left from an earlier login or before an update would hold the same world.
+ready_core() {
+  [ -z "$LOOMOS_SOCKET" ] || return 0
+  [ -f "$dir/core/serve.js" ] || return 0
+  holder=$(cat "$XDG_RUNTIME_DIR/loomos/core.sock.lock" 2>/dev/null)
+  for pid in $(pgrep -u "$me" -f "$root/versions/[^ ]*/core/serve.js"); do
+    [ "$pid" = "$holder" ] && grep -qF "$dir/core/serve.js" "/proc/$pid/cmdline" 2>/dev/null && continue
+    kill "$pid" 2>/dev/null
+    n=0; while kill -0 "$pid" 2>/dev/null && [ $n -lt 30 ]; do sleep 0.1; n=$((n+1)); done
+  done
+  # Under systemd it ends at logout, and comes back when it falls over. Where there is none, the client starts it.
+  systemctl --user start loomos-core 2>/dev/null && export LOOMOS_BY_SYSTEM=1
+  return 0
+}
+
+case "$1 $2" in 'loom step-back'|'loom step back') set -- step-back ;; 'loom step-forward'|'loom step forward') set -- step-forward ;; esac
+what=$1; [ $# -gt 0 ] && shift
+case $what in
+  session) ready_core; exec "$dir/system/session" ;;
+  core)
+    mkdir -p "$state"; log=$state/core.log
+    [ "$(stat -c %s "$log" 2>/dev/null || echo 0)" -lt 1000000 ] || mv "$log" "$log.1"
+    node "$dir/core/serve.js" 2>>"$log" ;;
+  loom)
+    [ -f "$dir/terminal/loom.js" ] || { echo "LoomOS $(name "$dir") has no terminal yet. To go back to the newer one: loom step-forward"; exit 1; }
+    ready_core
+    export LOOMOS_LAUNCHER="$root/bin/loomos"
+    node "$dir/terminal/loom.js" "$@" ;;
+  step-back)
+    if stepped; then echo "This is already the version before, $(name "$before")."; exit 0; fi
+    [ -d "$root/$before/app" ] || { echo "There is no earlier LoomOS on this computer."; exit 1; }
+    mkdir -p "$state" && printf '%s\n' "$newest" >"$state/step-over" || exit 1
+    stop_core
+    echo "LoomOS goes back from $(name "$newest") to $(name "$before") the next time you start it. Her world is not changed."
+    echo "To undo this: loom step-forward" ;;
+  step-forward)
+    rm -f "$state/step-over" && stop_core
+    echo "LoomOS $(name "$newest") is in use the next time you start it." ;;
+  which) echo "$dir" ;;
+  *) echo "loomos session, loom, core, step-back, step-forward or which" >&2; exit 2 ;;
+esac

@@ -1,323 +1,221 @@
 'use strict';
-// The first ten seconds.
-//   black -> a thread of light -> it reacts to you -> it gathers -> "Hello. I'm new here." -> it listens
-// At rest it is one thread. Sound opens it into many strands.
-// Your voice is cool light that enters at both ends and travels in, towards her.
-// Her voice is warm light that starts in the middle and travels out, towards you.
+// Puts it together: her light on the screen, the microphone, the live voice, and what to do when one of them is missing.
+const { clamp } = window.Room;
+const { Light, Live, Sound, Words } = window;
+const ALONE = 5 * 60_000;            // nobody spoke for this long: the microphone stops going out until someone does
+const AGAIN = [1000, 5000, 15_000, 60_000];
 
-// ---- Everything worth tuning -------------------------------------------------
-const FEEL = {
-  black: 1.8,          // seconds of nothing
-  fadeIn: 3.5,         // seconds for the thread to appear
-  speakAt: 7.0,        // when she wants to speak...
-  politePause: 0.9,    // ...but only after you have been quiet this long
-  speakBy: 16.0,       // ...and at the latest now
-  gather: 1.3,         // seconds the light gathers before she speaks (silent)
-  travel: 1.5,         // seconds for a sound to cross half the screen
-  strands: 30,
-  restSpread: 0.013,   // how loose the thread is when nobody speaks (part of screen height)
-  yourSpread: 0.13,    // how far your voice opens it
-  herSpread: 0.145,     // how far her voice opens it
-  wave: 0.028,          // how far the whole thread swings with a voice
-  calm: 0.55,          // speed of all movement: 1 is lively, 0.3 is almost still
-  fine: 0.25,          // how much of the small, nervous ripple is left
-  volume: 1.0,
-};
-const LIGHT = {        // each is a small range of colour that the strands move through
-  rest: [[255, 176, 112], [255, 120, 150], [150, 120, 255]],
-  you: [[60, 235, 200], [50, 170, 255], [120, 110, 255]],
-  her: [[255, 205, 90], [255, 105, 85], [255, 70, 165]],
-};
-const VOICES = ['1-inviting', '2-tender', '3-open', '4-low'];
+const player = document.getElementById('her');
+const mic = { stream: null, meter: null, raw: 0, floor: 0.004, speech: false };
+const her = { meter: null, peak: 0.12, loud: false, volume: 1, muted: false };
+let light, boot, starting = false, trouble = null, resting = false, need = null, tries = 0, again = 0, askedFrom = null, lastVoice = performance.now();
 
-const canvas = document.getElementById('thread');
-const tuneBox = document.getElementById('tune');
-const g = canvas.getContext('2d', { alpha: false });
-const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-const smooth = (t) => { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); };
-
-let W = 0, H = 0, dpr = 1;
-function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, 2);
-  W = window.innerWidth; H = window.innerHeight;
-  canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ---- Sound -------------------------------------------------------------------
-const audio = new AudioContext();
-const samples = new Float32Array(1024);
-function loudness(analyser) {
-  if (!analyser) return 0;
-  analyser.getFloatTimeDomainData(samples);
-  let sum = 0;
-  for (const s of samples) sum += s * s;
-  return Math.sqrt(sum / samples.length);
-}
-function newAnalyser() { const a = audio.createAnalyser(); a.fftSize = 1024; a.smoothingTimeConstant = 0.55; return a; }
-// 0 for a dark, low sound; 1 for a bright one (an "s", a whistle).
-const bins = new Uint8Array(512);
-function brightness(analyser) {
-  if (!analyser) return 0;
-  analyser.getByteFrequencyData(bins);
-  const perBin = audio.sampleRate / 1024;
-  let low = 1, high = 0;
-  for (let i = 1; i < bins.length; i++) {
-    const hz = i * perBin;
-    if (hz > 90 && hz < 900) low += bins[i]; else if (hz > 1800 && hz < 8000) high += bins[i] * 0.22;
-  }
-  return clamp(high / (low + high), 0, 1);
+const hour = () => { if (boot.hour !== null) return boot.hour; const d = new Date(); return d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600; };
+async function ask(type, more) {
+  const r = await window.loom.ask(type, more);
+  if (!r.ok) throw Object.assign(new Error(r.message), { code: r.code });
+  return r;
 }
 
-const mic = { analyser: null, status: 'asking', raw: 0, floor: 0.004, level: 0, tone: 0, quietFor: 0 };
-async function listen() {
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
-    });
-    mic.analyser = newAnalyser();
-    mic.source = audio.createMediaStreamSource(stream); // kept: it must not be collected
-    mic.source.connect(mic.analyser);
-    mic.status = stream.getAudioTracks()[0].label || 'listening';
-    console.log(`microphone: ${mic.status}`);
-  } catch (err) {
-    mic.analyser = null;
-    mic.status = `none (${err.name})`;
-    console.log(`microphone: ${mic.status}: ${err.message}`);
-    setTimeout(listen, 3000); // keep trying: sound may start later than the screen
-  }
-}
+// ---- Sound
 
-function hearYou(dt) {
-  mic.raw = loudness(mic.analyser);
-  // The room has its own noise. Follow it down quickly, up slowly.
-  const rate = mic.raw < mic.floor ? 2.0 : 0.05;
-  mic.floor = clamp(mic.floor + (mic.raw - mic.floor) * Math.min(1, rate * dt), 0.0008, 0.03);
-  const above = Math.max(0, mic.raw - mic.floor * 2.2);
-  let target = clamp(Math.pow(above / 0.09, 0.6), 0, 1);
-  if (her.speaking) target = 0; // she must not react to herself
-  mic.level += (target - mic.level) * Math.min(1, dt * (target > mic.level ? 9 : 2.6));
-  mic.quietFor = target > 0.12 ? 0 : mic.quietFor + dt;
-}
-
-const her = { analyser: newAnalyser(), speaking: false, spoken: false, level: 0, tone: 0, breath: 0, glow: 0, inhaling: 0, voice: 0, turn: 0, lines: {} };
-her.gain = audio.createGain();
-her.gain.gain.value = FEEL.volume;
-her.limiter = new DynamicsCompressorNode(audio, { threshold: -3, knee: 2, ratio: 20, attack: 0.002, release: 0.12 });
-her.analyser.connect(her.gain).connect(her.limiter).connect(audio.destination);
-function louder(step) { her.gain.gain.value = clamp(her.gain.gain.value * step, 0.1, 3); }
-async function loadVoice(name) {
-  if (!her.lines[name]) {
-    const response = await fetch(`voices/${name}.wav`);
-    her.lines[name] = await audio.decodeAudioData(await response.arrayBuffer());
-  }
-  return her.lines[name];
-}
-async function speak() {
-  her.spoken = true;
-  const mine = ++her.turn;
-  const line = await loadVoice(VOICES[her.voice]);
-  await audio.resume();
-  if (mine !== her.turn) return; // replayed or switched meanwhile
-  const player = audio.createBufferSource();
-  player.buffer = line;
-  player.connect(her.analyser);
-  player.onended = () => {
-    if (her.player !== player) return;
-    her.speaking = false; her.player = null;
-    console.log('she is listening');
-  };
-  her.player = player;
-  her.speaking = true; // from here on she no longer listens to the room
-  her.inhaling = audio.currentTime + FEEL.gather;
-  player.start(her.inhaling);
-  console.log(`she speaks (${VOICES[her.voice]})`);
-}
-function hush() {
-  her.turn++;
-  const p = her.player;
-  her.player = null; her.speaking = false; her.inhaling = 0;
-  if (p) p.stop();
-}
-
-// ---- The thread --------------------------------------------------------------
-// Recent loudness, so that sound can travel along the thread instead of moving it all at once.
-const RATE = 120, KEEP = 512;
-const yours = new Float32Array(KEEP), hers = new Float32Array(KEEP);
-const yourTone = new Float32Array(KEEP), herTone = new Float32Array(KEEP);
-let head = 0, carry = 0;
-function remember(dt) {
-  carry += dt * RATE;
-  while (carry >= 1) { carry -= 1; head = (head + 1) % KEEP; yours[head] = mic.level; hers[head] = her.level; yourTone[head] = mic.tone; herTone[head] = her.tone; }
-}
-// Averaged over a moment, so a sound arrives as a swell and not as a step.
-const SOFT = [[0, 0.08], [0.08, 0.17], [0.16, 0.25], [0.24, 0.25], [0.32, 0.17], [0.40, 0.08]];
-function at(track, secondsAgo) {
-  const back = clamp(secondsAgo * RATE + carry, 0, KEEP - 2);
-  const i = Math.floor(back), f = back - i;
-  return track[(head - i + KEEP) % KEEP] * (1 - f) + track[(head - i - 1 + KEEP) % KEEP] * f;
-}
-function past(track, secondsAgo) {
-  let sum = 0;
-  for (const [later, share] of SOFT) sum += at(track, secondsAgo + later) * share;
-  return sum;
-}
-
-const POINTS = 220, STOPS = 14;
-const base = new Float32Array(POINTS + 1), open = new Float32Array(POINTS + 1), ripple = new Float32Array(POINTS + 1);
-const youAt = new Float32Array(POINTS + 1), herAt = new Float32Array(POINTS + 1);
-
-// Every strand has its own character, fixed at birth.
-const strands = Array.from({ length: FEEL.strands }, (_, j) => {
-  const r = (n) => { const v = Math.sin((j + 1) * n) * 43758.5453; return v - Math.floor(v); };
-  return { phase: r(12.99) * 6.283, k: 1.1 + r(78.23) * 2.1, speed: (0.25 + r(39.42) * 0.55) * (j % 2 ? 1 : -1), size: 0.25 + 0.75 * r(93.99), hue: r(27.17), width: 0.8 + r(53.7) * 1.1 };
+const heard = () => { player.volume = her.muted ? 0 : her.volume; Sound.volume(her.volume); };
+const live = new Live({
+  ask,
+  mute: (on) => { her.muted = on; heard(); },
+  onSound: (stream) => {
+    her.meter?.stop();
+    her.meter = stream && Sound.meter(stream);
+    player.srcObject = stream;
+    if (stream) player.play().catch(() => {});
+  },
+  onEnd: (reason) => { console.log(`voice ended: ${reason}`); retry(); },
 });
 
-function shape(t) {
-  for (let i = 0; i <= POINTS; i++) {
-    const x = i / POINTS * 2 - 1;            // -1 left, 0 her, 1 right
-    const d = Math.abs(x);
-    const s = Math.min(1, Math.sqrt(x * x + 0.012)); // like |x|, but round in the middle
-    const you = past(yours, (1 - s) * FEEL.travel) * (0.45 + 0.55 * s);
-    const she = past(hers, s * FEEL.travel) * Math.pow(1 - s * 0.9, 0.7);
-    const tie = 1 - Math.pow(d, 5);          // the ends stay nearly still
-    youAt[i] = you; herAt[i] = she;
-    const breathing = 1 + 0.45 * Math.sin(t * 0.8) * (1 - d);
-    const gather = 1 - 0.75 * her.breath;    // before she speaks the strands draw together
-    open[i] = H * tie * (FEEL.restSpread * breathing * gather + you * FEEL.yourSpread + she * FEEL.herSpread);
-    ripple[i] = H * tie * 0.03 * FEEL.fine * (you * at(yourTone, (1 - d) * FEEL.travel) + she * at(herTone, d * FEEL.travel));
-    base[i] = H / 2
-      + H * tie * FEEL.wave * (you * Math.sin(5 * s + 6 * FEEL.calm * t + x * 0.7) + she * Math.sin(4.5 * s - 5.5 * FEEL.calm * t))
-      + H * 0.006 * (Math.sin(x * 2.1 + t * 0.42) * 0.6 + Math.sin(x * 3.7 - t * 0.27 + 1.3) * 0.4);
+async function openMicrophone() {
+  if (mic.stream?.getAudioTracks()[0].readyState === 'live') return true;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } });
+    mic.meter?.stop();
+    mic.stream = stream;
+    mic.meter = Sound.meter(stream);
+    stream.getAudioTracks()[0].onended = () => { live.stop(); retry(); };   // unplugged, or refused later
+    mic.refused = false;
+    return true;
+  } catch (err) {
+    console.log(`microphone: ${err.name}`);
+    mic.stream = null;
+    if (!mic.refused) Words.show(err.name === 'NotAllowedError' ? "I'm not allowed to use the microphone, so I can't hear you. You can type." : "I can't find a microphone, so I can't hear you. You can type.");
+    mic.refused = true;
+    return false;
   }
 }
 
-function pick(range, u) { // a colour between the three in a range
-  const p = (0.5 - 0.5 * Math.cos(u * 6.283)) * 1.999, i = Math.floor(p), f = p - i, a = range[i], b = range[i + 1];
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+function listen(dt) {
+  mic.raw = mic.meter ? mic.meter.read() : 0;
+  // The room has its own noise. Follow it down quickly, up slowly.
+  mic.floor = clamp(mic.floor + (mic.raw - mic.floor) * Math.min(1, (mic.raw < mic.floor ? 2 : 0.05) * dt), 0.0008, 0.03);
+  const raw = her.meter ? her.meter.read() : 0;
+  her.loud = raw > 0.008;
+  her.peak = clamp(Math.max(raw, her.peak - dt * 0.004), 0.06, 0.3);        // voices differ in strength
+  // What is left of her own voice in the microphone is weaker than someone in the room.
+  const above = mic.raw - mic.floor * 2.2, least = her.loud ? 0.03 : 0.006;
+  mic.speech = above > least;
+  light.heard = {
+    you: her.loud && !mic.speech ? 0 : clamp(Math.pow(Math.max(0, above) / 0.09, 0.6)),
+    her: her.muted ? 0 : clamp(Math.pow(raw / her.peak, 0.8)),
+  };
+  if (mic.speech || her.loud) lastVoice = performance.now();
 }
 
-const halo = document.createElement('canvas'), hg = halo.getContext('2d', { alpha: false });
-function draw(t, visible) {
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalCompositeOperation = 'source-over';
-  g.globalAlpha = 1;
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  if (visible <= 0) return;
-  shape(t);
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.globalCompositeOperation = 'lighter';
+// ---- The conversation
 
-  // Her presence: warm light behind the middle, there only while she speaks.
-  const presence = clamp(her.glow, 0, 1);
-  if (presence > 0.01) {
-    g.save();
-    g.translate(W / 2, H / 2); g.scale(1, 0.62);
-    const size = W * (0.24 + 0.14 * presence);
-    const glow = g.createRadialGradient(0, 0, 0, 0, 0, size);
-    glow.addColorStop(0, `rgba(255,120,80,${0.22 * presence})`);
-    glow.addColorStop(0.35, `rgba(235,60,110,${0.13 * presence})`);
-    glow.addColorStop(0.7, `rgba(120,30,120,${0.04 * presence})`);
-    glow.addColorStop(1, 'rgba(0,0,0,0)');
-    g.fillStyle = glow;
-    g.fillRect(-size, -size, size * 2, size * 2);
-    g.restore();
-  }
-
-  const reach = 0.08 + 0.44 * visible;       // it grows out from the middle
-  g.lineJoin = 'round';
-  for (const one of strands) {
-    const colour = g.createLinearGradient(0, 0, W, 0);
-    for (let n = 0; n <= STOPS; n++) {
-      const u = n / STOPS, i = Math.round(u * POINTS);
-      const y = clamp(youAt[i] * 1.8, 0, 1), h = clamp(herAt[i] * 1.8, 0, 1), rest = (1 - y) * (1 - h);
-      const drift = one.hue * 0.45 + u * 0.8 + t * 0.03;
-      const a = pick(LIGHT.rest, drift), b = pick(LIGHT.you, drift + 0.2), c = pick(LIGHT.her, drift);
-      const total = rest + y + h;
-      const mix = (k) => Math.round((a[k] * rest + b[k] * y + c[k] * h) / total);
-      const edge = smooth((reach - Math.abs(u - 0.5)) / (reach * 0.75));
-      const alpha = edge * visible * clamp(0.085 + 0.58 * youAt[i] + 0.42 * herAt[i] + 0.10 * her.breath * (1 - Math.abs(u - 0.5) * 2), 0, 0.6);
-      colour.addColorStop(u, `rgba(${mix(0)},${mix(1)},${mix(2)},${alpha.toFixed(3)})`);
+async function begin() {
+  clearTimeout(again);
+  if (starting || live.on) return;
+  starting = true; resting = false; lastVoice = performance.now();
+  try {
+    const { look } = await ask('look');
+    light.setLook(look); Words.setLook(look, hour);
+    await Sound.audio.resume();
+    if (!await openMicrophone()) {
+      const { trouble: code } = await ask('begin');
+      if (code && !trouble) EVENTS.trouble({ code, text: boot.stored[code] });
+      retry(15_000);
+      return;
     }
-    g.strokeStyle = colour;
-    g.lineWidth = one.width;
-    g.beginPath();
-    for (let i = 0; i <= POINTS; i++) {
-      const x = i / POINTS;
-      const own = Math.sin(one.phase + x * one.k * 6.283 + t * one.speed * 2 * FEEL.calm) * one.size;
-      const fine = Math.sin(one.phase * 3 + x * 60 + t * 9);
-      g.lineTo(x * W, base[i] + own * open[i] + fine * ripple[i]);
+    light.gathering = true;
+    await live.start(mic.stream);
+    tries = 0; trouble = null;
+    if (!Words.asking) Words.hide();
+  } catch (err) {
+    console.log(`voice did not start: ${err.code || err.name}`);
+    if (['asleep', 'newer-world', 'older-world'].includes(err.code)) return Words.show(err.message, { stays: true });
+    // The core says so, tries again and tells us with `back`. If it said so before this page was there, we say it ourselves.
+    if (!trouble && ['no-key', 'bad-key', 'unreachable', 'clock'].includes(err.code)) EVENTS.trouble({ code: err.code, text: boot.stored[err.code] });
+    if (trouble) return;
+    if (err.code !== 'busy') {
+      ask('begin').catch(() => {});                                                  // she greets in text
+      if (tries === 1) Words.show(boot.stored.lost);
     }
-    g.stroke();
-  }
+    retry();
+  } finally { starting = false; light.gathering = false; }
+}
+function retry(wait = AGAIN[Math.min(tries++, AGAIN.length - 1)]) { clearTimeout(again); again = setTimeout(begin, wait); }
+function rest() { resting = true; live.stop(); }
 
-  // Bloom: the picture itself, small and blurred, laid over the top as light.
-  const bw = Math.max(1, canvas.width >> 3), bh = Math.max(1, canvas.height >> 3);
-  if (halo.width !== bw || halo.height !== bh) { halo.width = bw; halo.height = bh; }
-  hg.filter = 'blur(5px)';
-  hg.globalCompositeOperation = 'copy';
-  hg.drawImage(canvas, 0, 0, bw, bh);
-  g.setTransform(1, 0, 0, 1, 0, 0);
-  g.globalAlpha = 0.9;
-  g.drawImage(halo, 0, 0, canvas.width, canvas.height);
-  g.globalAlpha = 1;
+async function giveKey(text) {
+  const key = await Words.typed(text, { secret: true });
+  if (!key?.trim()) return;
+  try { await ask('key', { key }); if (trouble) Words.show('One moment.'); } catch (err) { giveKey(err.message); }
+}
+// C27: the password goes to the system and nowhere else.
+async function giveNetwork(text) {
+  let networks;
+  Words.show(text, { stays: true });
+  const mine = need;
+  try { ({ networks } = await ask('networks')); } catch (err) { if (need === mine) Words.show(err.code === 'no-wifi' ? `${text} ${err.message}` : text, { stays: true, alone: true }); return; }
+  if (need !== mine) return;               // it came back while looking
+  if (!networks.length) return Words.show(`${text} I see no Wi-Fi here. A cable works too.`, { stays: true, alone: true });
+  const i = await Words.chosen(text, networks.map((n) => (n.current ? `${n.name} (in use)` : n.name)));
+  if (i === null) return;
+  joinNetwork(networks[i], `The password of ${networks[i].name}.`);
+}
+async function joinNetwork({ name, locked }, text) {
+  const password = locked ? await Words.typed(text, { secret: true }) : '';
+  if (password === null) return;
+  const mine = need;
+  Words.show('One moment.', { stays: true, alone: true });
+  try { await ask('network.join', { name, ...(password && { password }) }); } catch (err) {
+    if (need !== mine) return;
+    return err.code === 'wrong-password' ? joinNetwork({ name, locked }, err.message) : giveNetwork(err.message);
+  }
+  if (need === mine) begin();              // on it. What is missing next, such as the key, comes by itself
+}
+async function type(first) {
+  const text = await Words.typed('', { first });
+  if (!text) return;
+  askedFrom = true;
+  Words.show('…', { stays: true });
+  await ask('tell', { text }).catch((err) => Words.show(err.message));
 }
 
-// ---- The order of things -----------------------------------------------------
-let clock = 0, last = performance.now(), fps = 60;
+const over = (app) => { document.body.classList.toggle('us', app === 'us'); document.body.classList.toggle('app', Boolean(app) && app !== 'us'); Words.paint(); };
+const EVENTS = {
+  say({ turn, text, kind }) {
+    if (live.on && (kind === 'opening' || kind === 'silence')) return live.exchange.say({ turn, text, kind });
+    if (kind === 'reply' && live.on && !askedFrom) return;      // typed in the terminal, answered there
+    askedFrom = null;
+    Words.show(text);
+  },
+  hush() { live.exchange?.hush(); },
+  thinking({ on }) {
+    light.gathering = on && !live.on;
+    if (!on && askedFrom && !trouble) { askedFrom = null; Words.hide(); }      // she let the screen answer
+  },
+  trouble({ code, text }) {
+    trouble = code;
+    if (live.on) live.stop();
+    need = /key/.test(code) ? () => giveKey(text || boot.stored[code]) : text === boot.stored.unreachable ? () => giveNetwork(text) : null;
+    if (need) need(); else if (text) Words.show(text, { stays: true });
+  },
+  back() { trouble = need = null; Words.hide(); begin(); },
+  'app.opened'({ app }) { over(app); },
+  'app.closed'() { over(null); },
+  icons({ show }) { light?.lift(show); document.body.classList.toggle('icons', show); Words.paint(); },
+  'voice.note': (m) => live.exchange?.note(m),
+  left() { rest(); mic.left = true; Words.hide(); },
+  world({ state }) { live.stop(); if (state === 'awake') { Words.hide(); begin(); } else Words.show(state === 'asleep' ? boot.stored.asleep : 'I cannot read this world.', { stays: true }); },
+  gone() { live.stop(); over(null); EVENTS.icons({ show: false }); },
+  here() { trouble = need = null; begin(); },
+};
+for (const [type, f] of Object.entries(EVENTS)) window.loom.on(type, f);
+window.loom.on('light', (name, given) => light?.[name === 'step-back' ? 'stepBack' : name](given));
+window.loom.on('sound', (name, given) => Sound[name](given));
+window.loom.on('volume', (step) => { her.volume = clamp(her.volume * step, 0.05, 1); heard(); });
+
+// After a long silence or a goodbye. A goodbye is final until a key or a click, a silence also ends when someone speaks.
+function wakeUp() { if (resting) { mic.left = false; begin(); } }
+window.addEventListener('pointerdown', wakeUp);
+window.addEventListener('keydown', (e) => {
+  if (e.ctrlKey || e.altKey || e.metaKey || Words.asking) return;
+  if (pressed(e.key)) e.preventDefault();
+});
+// Also for a key pressed over an app or the icons, which the main process passes on: you can always type to her.
+function pressed(key) {
+  if (Words.held()) return true;
+  if (Words.asking) { Words.add(key); return true; }
+  wakeUp();
+  if (need) { need(); return true; }                   // put away with Escape, and wanted again
+  if (key.length !== 1 || key === ' ') return false;
+  ask('stir').catch(() => {});
+  type(key);
+  return true;
+}
+window.loom.on('pressed', pressed);
+
+// ---- Every frame
+
+let last = 0, spokeSince = 0;
 function frame(now) {
-  const real = (now - last) / 1000;
-  const dt = clamp(real, 0, 0.05);
+  const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
-  clock += dt;
-  if (real > 0) fps += (1 / real - fps) * 0.05;
-
-  hearYou(dt);
-  const loud = her.speaking ? clamp(loudness(her.analyser) / 0.16, 0, 1) : 0;
-  her.level += (loud - her.level) * Math.min(1, dt * (loud > her.level ? 9 : 2.8));
-  her.tone += ((her.speaking ? brightness(her.analyser) : 0) - her.tone) * Math.min(1, dt * 18);
-  mic.tone += (brightness(mic.analyser) - mic.tone) * Math.min(1, dt * 18);
-  const gathering = her.inhaling && audio.currentTime < her.inhaling
-    ? smooth(1 - (her.inhaling - audio.currentTime) / FEEL.gather) : 0;
-  her.breath += (gathering - her.breath) * Math.min(1, dt * (gathering > her.breath ? 30 : 6));
-  const glow = Math.max(her.level * 0.85, her.breath * 0.35);
-  her.glow += (glow - her.glow) * Math.min(1, dt * (glow > her.glow ? 2.6 : 1.3));
-  remember(dt);
-
-  if (!her.spoken && clock > FEEL.speakAt && (mic.quietFor > FEEL.politePause || clock > FEEL.speakBy)) {
-    speak().catch((err) => console.log(`voice failed: ${err.message}`));
-  }
-  draw(clock, smooth((clock - FEEL.black) / FEEL.fadeIn));
-
-  if (!tuneBox.hidden) {
-    tuneBox.textContent = `${clock.toFixed(1)} s   ${fps.toFixed(0)} fps\nvoice       ${VOICES[her.voice]}\nmicrophone  ${mic.status}\nvolume      ${Math.round(her.gain.gain.value * 100)}%\nyou ${'|'.repeat(Math.round(mic.level * 40))}`;
-  }
+  listen(dt);
+  live.exchange?.tick(now, { you: mic.speech, her: her.loud });
+  if (live.on && now - lastVoice > ALONE) rest();
+  if (!mic.speech) spokeSince = now;
+  if (resting && !mic.left && now - spokeSince > 300) wakeUp();
+  light.step(dt);
+  light.draw(hour());
+  if (light.wake === 1) document.body.classList.add('awake');
   requestAnimationFrame(frame);
 }
-let nameTimer = 0;
-function name(text) { // a small label, only while comparing voices
-  const label = document.getElementById('name');
-  label.textContent = text; label.style.opacity = 1;
-  clearTimeout(nameTimer); nameTimer = setTimeout(() => { label.style.opacity = 0; }, 2500);
-}
-function again() { hush(); her.spoken = false; clock = 0; her.breath = 0; her.glow = 0; yours.fill(0); hers.fill(0); }
-
-window.addEventListener('keydown', (e) => {
-  // The laptop's own volume keys: no desktop is there to handle them.
-  if (e.key === 'AudioVolumeUp') louder(1.15);
-  if (e.key === 'AudioVolumeDown') louder(1 / 1.15);
-  if (!e.ctrlKey || !e.altKey) return;
-  if (e.key === 'ArrowUp') louder(1.15);
-  if (e.key === 'ArrowDown') louder(1 / 1.15);
-  if (e.repeat) return;
-  const is = (letter) => e.key.toLowerCase() === letter || e.code === `Key${letter.toUpperCase()}`;
-  if (is('r')) again();
-  if (is('v')) { hush(); her.voice = (her.voice + 1) % VOICES.length; name(VOICES[her.voice]); speak(); }
-  if (is('d')) tuneBox.hidden = !tuneBox.hidden;
-});
-
-loadVoice(VOICES[0]).catch((err) => console.log(`voice failed to load: ${err.message}`));
-listen();
-requestAnimationFrame((now) => { last = now; frame(now); });
+(async () => {
+  boot = await window.loom.boot();
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  light = new Light(document.querySelector('canvas'), boot.look, { reduced: calm.matches });
+  calm.onchange = () => { light.reduced = calm.matches; };
+  Words.setLook(boot.look, hour);
+  requestAnimationFrame((now) => { last = spokeSince = now; frame(now); });
+  if (boot.here) begin();
+})();

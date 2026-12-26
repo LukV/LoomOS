@@ -1,59 +1,101 @@
-# LoomOS, prototype 3: the first ten seconds
+# LoomOS
 
-A full-screen session with nothing in it but a thread of light and a voice.
-It answers one question: **do the first ten seconds feel like meeting someone?**
+An almost empty world with someone in it. You meet her, find her name together, and she makes a breathing app out of
+something you said. She knows you after a restart, and after a move to another computer.
 
-There is no AI here yet, and nothing is recorded, stored or sent.
+**This is a release candidate (0.4.0), not a release.** Nobody has heard her live voice through a real microphone and
+loudspeaker yet, and it has not been tried on a real laptop, from a real stick or on a Mac.
 
-## Install on Ubuntu
+What you say goes to OpenAI, because that is how she understands you. You need your own key for it, and she asks for it.
+On your computer she keeps only names, her apps with the words that led to them, and her look and voice, in files you can read.
 
-    sudo ./src/install.sh
+## Install on Ubuntu 24.04
 
-Log out, choose the user **LoomOS**, log in. It adds `/opt/loomos`, a `loom` user and
-one entry on the login screen. It does not touch partitions, the boot loader or your own user.
-Run it again to update. `sudo ./src/uninstall.sh --with-user` removes everything except the apt packages.
+You need the file `loomos-0.4.0.tar.gz`, the internet, about 1 GB of room and a [key from OpenAI](https://platform.openai.com/api-keys).
+In the folder with that file, one line at a time:
 
-## Run on a Mac while developing
+    tar xzf loomos-0.4.0.tar.gz
+
+    cd loomos-0.4.0
+
+    sudo ./install.sh
+
+It asks you to choose a password for the new user `loom`. When something stops it, it says what, and you can run it again.
+
+Then give her the key. Paste it and press Enter. It is not shown:
+
+    sudo -iu loom loom key
+
+Only if you already made a voice that you like, give its id (without this she makes one from a description, the first time):
+
+    sudo -iu loom loom voice <id>
+
+Log out, choose the user **LoomOS**, log in, and wait for "Hello. I'm new here."
+
+The installer adds `/opt/loomos`, the user `loom`, an entry on the login screen and a few Ubuntu packages. It does not touch
+partitions, the boot loader or any other user.
+
+- **Update:** run the newer `install.sh`. The LoomOS before it is kept.
+- **When it does not start:** after two tries you get her in text by herself. Or log in as `loom` on a text screen
+  (Ctrl+Alt+F3). There, `loom step-back` returns to the version before, without internet. `loom step-forward` undoes that.
+- **Remove:** `sudo /opt/loomos/current/uninstall.sh`. Her world stays in `/home/loom`, unless you add `--with-her-world`.
+
+## Start from a stick
+
+You need `loomos-0.4.0-stick.img.xz` and a USB stick of 2 GB or more. Writing erases the stick. An image writer such as
+balenaEtcher takes the file as it is. On Linux, look up the name of the stick with `lsblk`, and put it in place of `sdX`:
+
+    xz -dc loomos-0.4.0-stick.img.xz | sudo dd of=/dev/sdX bs=4M conv=fsync status=progress
+
+Start the computer from it. Its own disk is not touched. Her world lives encrypted on the stick, but until you choose a
+passphrase whoever finds the stick can read it: type `passphrase` in the terminal. Set your keyboard and time zone in
+`loomos.txt` on the stick. Leaving her turns the computer off. Hold Esc while starting for a text only or a simple graphics start.
+
+## On a Mac, or while developing
 
     cd src
-    npm install && npm start      # in a window
-    npm run kiosk                 # full screen
+
+    npm install
+
+    npm run loom key              # paste the key here. For a voice you have: npm run loom voice <id>
+
+    npm start                     # in a window. npm run kiosk for the full screen
+
+This needs [Node](https://nodejs.org) 18 or newer. The first start fetches Electron, about 120 MB. The Mac asks once whether
+the microphone may be used, and may name your terminal or Electron instead of LoomOS. If you said no: System Settings, Privacy & Security, Microphone.
+
+To bring her along, type `pack` in the terminal on the old computer. That makes one file, `her.loom`, locked with a passphrase.
+On the Mac, open the terminal (Ctrl+Alt+T), type `unpack` and the path of that file. The key does not move with her.
 
 ## Keys
 
 | Keys | Does |
 |---|---|
-| Ctrl+Alt+Q | Leave LoomOS |
-| Ctrl+Alt+R | Start again from black |
-| Ctrl+Alt+V | Next voice (four to compare) |
-| Ctrl+Alt+Up / Down, or the volume keys | Her volume |
-| Ctrl+Alt+D | Show microphone level, voice and frame rate |
+| Just type | Say something without the microphone, also over an open app |
+| Tab | Show the icons. Arrows and Enter choose one |
+| Escape | Put the icons away, or close the app |
+| Ctrl+Alt+T | The terminal, and back. `help` shows what it can do |
+| Ctrl+Alt+Up / Down, or the volume keys | Volume |
+| Ctrl+Alt+Q | Leave |
+
+## Make the files yourself
+
+    src/build/tar.sh              # makes dist/loomos-0.4.0.tar.gz
+
+    sudo src/build/stick.sh out   # makes out/loomos-0.4.0-stick.img, from that tar
 
 ## Where things are
 
 | Path | Role |
 |---|---|
-| `src/app/scene.js` | The scene. Timing and movement are in `FEEL`, colours in `LIGHT`, both at the top |
-| `src/app/main.js` | Window, microphone permission, way out |
-| `src/app/voices/` | Her opening line, stored locally so it needs no internet |
-| `src/system/` | What the login screen starts |
+| `src/core/` | Her world, the conversation and her apps, without graphics or sound. Its messages are in [PROTOCOL.md](src/core/PROTOCOL.md) |
+| `src/terminal/` | The `loom` command: `cd src && npm run loom` |
+| `src/app/` | Her light, the live voice, the sealed frame for apps, the icons and Us |
+| `src/system/`, `src/build/` | What the login screen starts, and what makes the tar and the stick |
+| `src/test/` | `npm test` is quick. The others are in `package.json`. `test/whole/run.sh` goes through everything and films it |
+| `spec/` | [The rules](spec/README.md) it is built to, and [what was unclear](spec/open-questions.md) |
+| `docs/` | [What was checked](docs/checks-0.4.0.md), and what was not |
 
-Log, when something is wrong: `/home/loom/.local/state/loomos/session.log`
+Log, when something is wrong: `/home/loom/.local/state/loomos/`. It never holds what was said.
 
-## What it is being built to
-
-The rules for the first release candidate are in [spec/](spec/README.md). Most of what they describe is not built yet.
-
-## Decisions
-
-- **Only the opening line is fixed.** Everything after it should follow from the user.
-- **Your voice enters from the edges, hers starts in the middle.** It shows who is speaking without any interface.
-- **One thread at rest, many strands with sound.** Your light is cool, hers is warm, so you can see who speaks.
-- **The light gathers before she speaks**, so her voice does not come out of nowhere. There is no audible breath.
-- **Calm by default.** `calm`, `fine`, `yourSpread` and `herSpread` in `FEEL` set how soothing or lively it is.
-- **She waits for you to stop talking** before she speaks (up to 16 seconds).
-- **Cage plus Electron, not a VM.** Nothing sits between the microphone and the app, and the same code runs on the Mac.
-- **Chromium's sandbox stays on.** Generated apps will depend on it later.
-
-Voices: original, designed from a written description with Qwen3-TTS VoiceDesign (Apache 2.0).
-They are recordings. Once live conversation is in, record this line again in the live voice.
+The font is [Jost](src/app/fonts/LICENSE) (SIL Open Font License).
