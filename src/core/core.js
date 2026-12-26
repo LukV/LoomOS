@@ -63,7 +63,7 @@ class Core {
     this.checker.parted(client);
     if (this.voice === client) this.stopVoice();
     if (this.open?.by === client) this.closeApp({ why: 'screen-gone' });
-    if (!this.clients.size && this.talk) this.alone = setTimeout(() => this.leave(), LEFT_ALONE).unref();
+    if (!this.clients.size && this.talk) this.alone = setTimeout(() => { this.leave(); this.onAlone?.(); }, LEFT_ALONE).unref();
   }
   screen() { return [...this.clients].find((c) => c.can.has('apps')); }
   hasScreen() { return Boolean(this.screen()); }
@@ -311,7 +311,7 @@ class Core {
       err.code = await this.reason(err.code);
       if (speaksFirst) this.giveUpOpening(talk, err.code);
       // The voice cannot come back by itself, so the core says so once and keeps trying (C26).
-      else if (['unreachable', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);
+      else if (['unreachable', 'clock', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);
       throw err;
     }
   }

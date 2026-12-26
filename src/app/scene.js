@@ -92,7 +92,7 @@ async function begin() {
     console.log(`voice did not start: ${err.code || err.name}`);
     if (['asleep', 'newer-world', 'older-world'].includes(err.code)) return Words.show(err.message, { stays: true });
     // The core says so, tries again and tells us with `back`. If it said so before this page was there, we say it ourselves.
-    if (!trouble && ['no-key', 'bad-key', 'unreachable'].includes(err.code)) EVENTS.trouble({ code: err.code, text: boot.stored[err.code] });
+    if (!trouble && ['no-key', 'bad-key', 'unreachable', 'clock'].includes(err.code)) EVENTS.trouble({ code: err.code, text: boot.stored[err.code] });
     if (trouble) return;
     if (err.code !== 'busy') {
       ask('begin').catch(() => {});                                                  // she greets in text

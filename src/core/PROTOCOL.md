@@ -19,7 +19,7 @@ Each message is one line of JSON, at most 2 MB.
 - In Node, use `client.js`: `const core = await connect({ can: ['apps'], start: true })`, `core.ask(type, more)`, `core.on(type, f)`.
 
 Codes that any request can give: `asleep`, `newer-world`, `older-world`, `busy`, `bad-value`, `unknown`, `protocol`, `fault`, `not-built`.
-From the AI service: `no-key`, `bad-key`, `unreachable`, `busy`, `refused`.
+From the AI service: `no-key`, `bad-key`, `unreachable`, `clock` (the time of this computer is wrong), `busy`, `refused`.
 
 ## The conversation
 

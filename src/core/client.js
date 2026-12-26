@@ -61,7 +61,7 @@ function startCore() {
   fs.mkdirSync(path.dirname(log), { recursive: true, mode: 0o700 });
   const out = fs.openSync(log, 'a', 0o600);
   // The variable makes Electron behave as plain Node, when the graphical layer is the one that starts the core.
-  spawn(process.execPath, [path.join(__dirname, 'serve.js')], { detached: true, stdio: ['ignore', out, out], cwd: '/', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' } }).unref();
+  spawn(process.execPath, [path.join(__dirname, 'serve.js')], { detached: true, stdio: ['ignore', out, out], cwd: '/', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', LOOMOS_ON_DEMAND: '1' } }).unref();
   fs.closeSync(out);
 }
 
