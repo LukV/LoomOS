@@ -118,7 +118,7 @@ Generated pages take colour and type from CSS variables that the frame sets from
 
 | Request | With | Gives |
 |---|---|---|
-| `know` | | `items`: `{ id, label, value, from, forget }`, and `files`: `{ path, bytes }`, everything in the folder |
+| `know` | | `items`: `{ id, part, label, value, from, forget }`, `part` is `know` or `how` (A39), and `files`: `{ path, bytes }`, everything in the folder |
 | `file` | `path` | `text` of one file of the world |
 | `forget` | `what`: the `id` of an item, `sure` | Without `sure: true` nothing happens and it gives `asked`, `item` and `text` to ask with. With it: `forgotten` and `remains`, the files that still hold the words |
 | `name` | `who`: `you` or `her`, `name`, `say` | A typed name: the spelling is then sure |
@@ -137,19 +137,21 @@ Events: `names { names }`, `forgotten { id }`, `key.changed`, `voice.changed`. A
 | `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system` |
 | `networks`, `network.join` | `name`, `password` | The password goes to the system only |
 | `passphrase` | `passphrase` | For the stick (W10) |
-| `pack` | `file`, `passphrase` | `file`, `bytes`. Then ask whether she is leaving, and send `sleep` if so (W13) |
+| `pack` | `file` (a full path that does not exist yet), `passphrase` (8 characters or more) | `file`, `bytes`, after opening and comparing it. Takes seconds. Then ask whether she is leaving, and send `sleep` if so (W13) |
 | `unpack` | `file`, `passphrase` | Refused with `awake` unless this world is asleep or nothing happened in it yet (W14) |
-| `sleep`, `wake` | `sure` for `wake` | `wake` first gives `asked` and `text` |
+| `sleep`, `wake` | `sure` for `wake` | `sleep` is refused with `changed` when something changed after packing. `wake` first gives `asked` and `text` |
 | `stop` | | Stops the core after saving |
 
-Event: `world { state }`. After it, start again with `begin`.
+Codes of `pack` and `unpack`: `wrong-passphrase`, `damaged-file`, `not-a-world`, `newer-world`, `too-large`, `exists`, `no-file`, `no-access`, `full`, `not-the-same`. After any of them nothing has changed.
+
+Event: `world { state }`. After it, start again with `begin`. A world that was packed asleep arrives asleep.
 
 ## Who fills which seam
 
 | Part | Fills | Keeps |
 |---|---|---|
 | Voice and light (`src/app`) | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
-| Pack, unpack, the always-there app | `pack.js` (`pack`, `unpack`). The app draws `know`, `look`, `voice`, `status` | What `core.js` decides about when it is allowed |
+| Pack, unpack, the always-there app | `pack.js` (with `age.js` and `tar.js`). The app is `openUs({ core, bounds, onClose })` in `src/app/us/index.js`: a view that the frame adds on `app.opened` with `us` and ends with `view.webContents.close()` | What `core.js` decides about when it is allowed. The top right corner of that view, for the close icon |
 | App frame and icons | A client with `apps` | `app.*`, `data.*`, `icons` |
 | Maker and checker | `maker.js` (`make`). For the second check: listen to `app.opened`, use `app.page`. A repair goes in with `core.apps.change(id, made, { repair })` during a pause, and has no message yet because it runs inside the core | What `make` is given and gives back |
 | Installer and stick | `system.js` | The names in it |

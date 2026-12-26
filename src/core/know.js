@@ -9,15 +9,18 @@ const heard = (p) => (p.spelling === 'sure' ? 'you typed or confirmed it' : 'I h
 function items(world, apps) {
   const { you, her } = world.names;
   const list = [];
-  const add = (id, label, value, from, forget = true) => list.push({ id, label, value, from, forget });
-  if (you.name) add('you.name', 'What I call you', you.say ? `${you.name} (say ${you.say})` : you.name, heard(you));
-  if (her.name) add('her.name', 'What you call me', her.say ? `${her.name} (say ${her.say})` : her.name, 'we settled on it together');
+  // `part` is where the app that is always there shows it: what I know, or how I am (A39).
+  const add = (id, label, value, from, forget = true) => list.push({ id, part: /^(look|voice)/.test(id) ? 'how' : 'know', label, value, from, forget });
+  const aloud = (p) => (p.say && p.say.toLowerCase() !== p.name.toLowerCase() ? `${p.name} (say ${p.say})` : p.name);
+  if (you.name) add('you.name', 'What I call you', aloud(you), heard(you));
+  if (her.name) add('her.name', 'What you call me', aloud(her), 'we settled on it together');
   if (world.world.met) add('met', 'When we met', world.world.met, 'the clock of this computer', false);
   for (const a of apps.list()) {
     add(`apps/${a.id}`, 'An app I made', `${a.name}, version ${a.current} of ${a.versions.length}`, a.versions[0].made);
     if (a.because) add(`apps/${a.id}/because`, `Why I made ${a.name}`, a.because, 'your words');
     for (const v of a.versions) if (v.asked) add(`apps/${a.id}/asked/${v.n}`, `Why ${a.name} has a version ${v.n}`, v.asked, 'your words');
-    if (apps.data(a.id) !== null) add(`apps/${a.id}/data`, `What you did in ${a.name}`, JSON.stringify(apps.data(a.id)), 'the app kept it');
+    const kept = apps.data(a.id), copies = world.files().filter((f) => f.path.startsWith(`apps/${a.id}/before-`) && f.path.endsWith('.json') && world.readFile(f.path).trim() !== 'null').length;
+    if (kept !== null || copies) add(`apps/${a.id}/data`, `What you did in ${a.name}`, JSON.stringify(kept), copies ? `the app kept it, with ${copies === 1 ? 'one earlier copy' : `${copies} earlier copies`}` : 'the app kept it');
   }
   const l = world.looks.versions.find((v) => v.n === world.looks.current);
   add('look', 'How I look', `version ${l.n}`, l.asked ? 'your words' : 'how I arrived', false);
@@ -42,8 +45,6 @@ function forget(world, apps, id) {
   if (id === 'you.name' || id === 'her.name') {
     const who = id.split('.')[0];
     gone = world.names[who].name;
-    world.names[who] = { name: null, say: null, spelling: null };
-    world.saveNames();
     world.removeAside((f) => f.endsWith('-names.json'));   // damaged, so its text cannot be searched reliably
     const re = wordOf(gone);
     const cut = (s) => (typeof s === 'string' ? s.replace(re, '…') : s);
@@ -52,6 +53,9 @@ function forget(world, apps, id) {
       apps.editWords(a.id, (x) => { x.because = cut(x.because); x.name = cut(x.name); for (const v of x.versions) v.asked = cut(v.asked); });
     }
     if (world.looks.versions.some((v) => cut(v.asked) !== v.asked)) { for (const v of world.looks.versions) v.asked = cut(v.asked); saveLooks(world); }
+    // Last: if the power goes halfway, the name is still in the list and can be forgotten again.
+    world.names[who] = { name: null, say: null, spelling: null };
+    world.saveNames();
   } else if (kind === 'apps' && !part) {
     gone = apps.get(app).because;
     apps.remove(app);

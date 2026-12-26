@@ -8,6 +8,8 @@ const look = require('./look.js');
 
 const FORMAT = 1;
 const UNFINISHED = '.new-';   // starts the name of anything that is still being written
+const ARRIVING = '.arriving';  // a whole world that was unpacked and has to take the place of this one
+const PLACING = '.placing';    // the same, after the old one is gone
 
 const VOICE = {
   description: 'A woman in her early thirties with a warm, full, mid-pitched voice and a slightly British accent. She speaks close to the microphone, softly but fully voiced, unhurried, with an audible smile and genuine curiosity, as if meeting someone she already likes. Natural, intimate and conversational, friendly, coy, playful, never like an announcer.',
@@ -57,6 +59,24 @@ function walk(dir) {
   return { files: files.sort(), folders };
 }
 
+// The last step of unpacking (W14). Can be broken off anywhere: it is done again from the start of LoomOS until it is finished.
+// It stays inside the folder, because the folder itself may be a disk of its own, as on the stick.
+function place(dir) {
+  const arriving = path.join(dir, ARRIVING), placing = path.join(dir, PLACING);
+  if (fs.existsSync(arriving)) {
+    for (const e of fs.readdirSync(dir)) if (e !== ARRIVING) fs.rmSync(path.join(dir, e), { recursive: true, force: true });
+    syncFolder(dir);
+    fs.renameSync(arriving, placing);
+    syncFolder(dir);
+  }
+  if (fs.existsSync(placing)) {
+    for (const e of fs.readdirSync(placing)) fs.renameSync(path.join(placing, e), path.join(dir, e));
+    syncFolder(dir);
+    fs.rmdirSync(placing);
+    syncFolder(dir);
+  }
+}
+
 const text = (v) => v === null || typeof v === 'string';
 const person = (p) => p && typeof p === 'object' && text(p.name) && text(p.say) && [null, 'guess', 'sure'].includes(p.spelling);
 const SHAPES = {
@@ -72,7 +92,8 @@ class World {
     this.dir = path.resolve(dir);
     this.now = now;
     this.missing = [];        // what could not be read this time, for her to say (W7)
-    this.refuseNewer();       // before anything is touched
+    place(this.dir);          // an unpacking that was broken off
+    this.refuseNewer();       // before anything else is touched
     for (const p of [...walk(this.dir).files, ...walk(this.dir).folders]) {
       if (path.basename(p).startsWith(UNFINISHED)) fs.rmSync(p, { recursive: true, force: true });
     }
@@ -241,4 +262,4 @@ function alike(a, b) {
   return row[b.length] <= Math.max(1, Math.floor(Math.min(a.length, b.length) / 3));
 }
 
-module.exports = { World, FORMAT, UNFINISHED, save, saveFolder, syncFolder, walk };
+module.exports = { World, FORMAT, UNFINISHED, ARRIVING, save, saveFolder, writeSynced, syncFolder, walk, place, alike, wellFormed: SHAPES };

@@ -313,7 +313,7 @@ test('when the voice cannot start, she says her first line in text', async (t) =
 test('a world that has moved stays asleep until woken twice over (W13), and only an empty one is replaced (W14)', async (t) => {
   const { me } = await H.core(t);
   await me.ask('begin');
-  await assert.rejects(me.ask('unpack', { file: 'x', passphrase: 'y' }), { code: 'not-built' });
+  await assert.rejects(me.ask('unpack', { file: '/nowhere/x', passphrase: 'y' }), { code: 'no-file' });   // allowed, but there is nothing
   await me.talk('call me Noor');
   await assert.rejects(me.ask('unpack', { file: 'x', passphrase: 'y' }), { code: 'awake' });
   await me.ask('sleep');

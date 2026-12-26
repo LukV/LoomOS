@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { refuse } = require('./fail.js');
-const { save, saveFolder, syncFolder } = require('./world.js');
+const { save, saveFolder, syncFolder, UNFINISHED } = require('./world.js');
 
 const PAGE_LIMIT = 200 * 1024;   // A6
 const DATA_LIMIT = 256 * 1024;
@@ -161,15 +161,20 @@ class Apps {
     this.get(id);
     clearTimeout(this.waiting.get(id)?.timer);
     this.waiting.delete(id);
-    fs.rmSync(this.path(id), { recursive: true });
+    // Out of sight in one step. If the power goes now, the rest is removed at the next start and half an app never comes back.
+    const going = this.world.file('apps', `${UNFINISHED}${id}`);
+    fs.renameSync(this.path(id), going);
     syncFolder(this.world.file('apps'));
     this.all.delete(id);
+    fs.rmSync(going, { recursive: true });
+    syncFolder(this.world.file('apps'));
   }
   removeData(id) {
     this.get(id);
     clearTimeout(this.waiting.get(id)?.timer);
     this.waiting.delete(id);
-    for (const f of fs.readdirSync(this.path(id))) if (/^(data|before-\d+)\.json$/.test(f)) fs.rmSync(this.path(id, f));
+    // The document itself last: as long as it is there, `know` still offers to forget the rest.
+    for (const f of fs.readdirSync(this.path(id)).sort()) if (/^(data|before-\d+)\.json$/.test(f)) fs.rmSync(this.path(id, f));
     syncFolder(this.path(id));
   }
   editWords(id, edit) {

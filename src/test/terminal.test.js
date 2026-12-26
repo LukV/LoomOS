@@ -65,3 +65,19 @@ test('a core that was killed leaves nothing in the way', async (t) => {
   process.kill(pid, 'SIGKILL');
   assert.match((await loom('')).out, /Hello, Noor\./);
 });
+
+test('moving in the terminal: packed, asleep here, awake there, and woken again after a warning', async (t) => {
+  const one = set(t), two = set(t), file = path.join(one.dir, 'her.loom');
+  const a = await one.loom(`call me Noor\npack ${file}\nlong enough\nlong enougj\npack ${file}\nlong enough\nlong enough\nyes\nhello?\nwake\nno\nleave\n`);
+  const order = ['Those were not the same', 'Packed and checked', 'Is she leaving', 'She has moved', 'I have moved to another computer', 'there will be two of me', 'She sleeps on'];
+  let at = -1;
+  for (const o of order) { const next = a.out.indexOf(o, at + 1); assert.ok(next > at, `${o} is missing in:\n${a.out}`); at = next; }
+  assert.equal(json(one.dir, 'world', 'world.json').state, 'asleep');
+  const b = await two.loom(`unpack ${file}\nlong enougj\nunpack ${file}\nlong enough\nunpack ${file}\nlong enough\nleave\n`);
+  assert.match(b.out, /does not open this file[\s\S]*Everything is in place\.[\s\S]*Hello, Noor\.[\s\S]*Someone lives here already/);
+  assert.deepEqual(json(two.dir, 'world', 'names.json'), json(one.dir, 'world', 'names.json'));
+  const c = await one.loom(`wake\nyes\nleave\n`);
+  assert.match(c.out, /Type wake[\s\S]*Hello, Noor\./);
+  for (const s of [a, b, c]) assert.ok(!/enoug/.test(s.out));
+  assert.ok(!/enoug|Noor/.test(fs.readFileSync(one.env.LOOMOS_LOG, 'utf8') + fs.readFileSync(two.env.LOOMOS_LOG, 'utf8')));
+});
