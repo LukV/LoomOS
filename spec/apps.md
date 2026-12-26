@@ -68,7 +68,7 @@ An app that shows the weather needs the internet, and a singing trainer needs th
   they can carry it out.
 
 **In the first release candidate no door is built.** A breathing app needs none, and a door that nothing uses cannot be tested
-properly. The list `needs` in `app.json` is the place where doors come later. An unknown need is refused, as now.
+properly. Doors come later in the list `needs` in `app.json`, each with its address or device and the reason. An unknown need is refused, as now.
 
 ## Made in the moment
 
