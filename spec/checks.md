@@ -52,6 +52,10 @@ K6, K23 and K25 need a computer with an ordinary connection. If there is none, t
 - **K14** Change and put back, ten times. The earlier version returns byte for byte, and all data is still there.
 - **K15** Ten apps with a planted fault, such as wrong timing or a pause that does not pause. The second agent finds at least eight.
 
+- **K28** Ask to see the apps, by voice in text form and by key: the icons appear with the plus last. Open one, close it with the icon and
+  with the key, ten times each, also while the app hangs. You are always back with her within three seconds. A hostile app
+  that draws a false close icon or tries to cover the real one does not keep you in.
+
 ## Look
 
 - **K26** Pictures of LoomOS beside the reference in Clay with Light, at the same moment and size: at rest, you speaking,

@@ -11,7 +11,8 @@ to **Light** counts. The other rooms, the veil and the dark ink were turned down
 - **L1** The room is Clay, a quiet terracotta that follows the time of day: light at noon, deeper towards evening, almost
   black-brown at night. The colours and hours are `ROOM.clay` in the reference.
 - **L2** Nothing else is on the screen: no logo, buttons, clock or status. Words appear only when an app needs them or when
-  she cannot speak.
+  she cannot speak. The icons of your apps appear when you ask for them, and a close icon while an app is open (A26 to A30).
+  They are drawn in the same thin light.
 - **L3** The background shows no visible bands or steps, in daylight or at night.
 
 ## Her light

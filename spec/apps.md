@@ -9,7 +9,7 @@ open a door for it. It cannot open one itself.
   conversation. It cannot open windows or leave its own page.
 - **A2** An app that crashes, never stops, or floods LoomOS with work is ended before it has held up her light, her voice or the
   way out for three seconds. That includes console lines, blobs and pages that are heavy to draw.
-- **A3** You can always leave an app, by voice, by key and from the terminal. No app can prevent it.
+- **A3** You can always leave an app, by voice, by key, with the close icon and from the terminal. No app can prevent it.
 
 **An iframe is not enough.** LoomOS runs on Chromium, through Electron, and apps are Chromium pages. The question is only which
 wall Chromium puts around them, because a door that opens without your yes makes consent meaningless. Tried on 24 December 2026: from a sandboxed frame with a strict content policy,
@@ -21,6 +21,21 @@ endless loop. What did hold, in Electron 45.8.2:
 - every request except the app's own page cancelled, every permission refused, navigation and new windows denied
 - `setWebRTCIPHandlingPolicy('disable_non_proxied_udp')`; without it, packets still got out. Even with it, WebRTC still looked
   up server names, which is a way out too. So WebRTC is removed from the page, and the session gets a proxy that leads nowhere
+
+## On the screen
+
+Apps behave as on a phone, because LoomOS should be able to live on one later.
+
+- **A26** One app at a time, filling the screen. No windows and no apps side by side.
+- **A27** Ask her to show your apps and their icons appear. They go away when you open one or say so. The last icon is a plus.
+- **A28** The plus invites you to make another app. It starts a conversation, not a form or a store.
+- **A29** On a computer you close an app with a close icon, on a phone by swiping it away. Closing brings you back to her.
+- **A30** LoomOS draws the icons and the close icon, above the app and outside its reach. An app cannot cover, move or imitate them
+  to keep you in.
+
+**Proposed for the first release candidate:** the icons, the plus and the close icon, on a computer. The plus leads to a
+breathing app, or to her saying that something else is beyond her for now (A17). Phones and swiping come later, but nothing
+may depend on a mouse alone: every icon is also reachable by voice and by key.
 
 ## What an app may ask for
 
@@ -48,6 +63,7 @@ LoomOS tells the app `start`, `pause`, `resume` and `stop`. The app may ask `don
 - **A6** One file per version, `versions/N/index.html`, at most 200 KB, with nothing loaded from elsewhere. At most 512 MB of memory,
   5 seconds to load, and half a second to save after `stop`.
 - **A19** In the first release candidate an app gets no keys, mouse or touch. They go to LoomOS, so the way out always works.
+  Apps you play or tap, such as piano, need this to change. Then the close icon, its key and the swipe still go to LoomOS first.
 - **A20** The page is transparent, so her light shows through.
 
 The breathing app draws no circle of its own. It asks for the form `circle` and changes its size, so the app grows out of her.
