@@ -6,13 +6,28 @@ It answers one question: **do the first ten seconds feel like meeting someone?**
 In this scene there is no AI yet, and nothing is recorded, stored or sent. The conversation itself is being built
 beside it, in `src/core/`, and is not connected to the scene yet.
 
-## Install on Ubuntu
+## Install on Ubuntu 24.04
 
-    sudo ./src/install.sh
+    src/build/tar.sh                              # makes dist/loomos-0.4.0.tar.gz
+    tar xzf loomos-0.4.0.tar.gz && cd loomos-0.4.0
+    sudo ./install.sh
 
-Log out, choose the user **LoomOS**, log in. It adds `/opt/loomos`, a `loom` user and
-one entry on the login screen. It does not touch partitions, the boot loader or your own user.
-Run it again to update. `sudo ./src/uninstall.sh --with-user` removes everything except the apt packages.
+Log out, choose the user **LoomOS**, log in. It adds `/opt/loomos`, a `loom` user and one entry on the login screen.
+It does not touch partitions, the boot loader or any other user.
+
+- **Update:** run the newer `install.sh`. The LoomOS before it is kept.
+- **When it does not start:** after two tries you get her in text by herself. Or log in as `loom` on a text screen
+  (Ctrl+Alt+F3). There, `loom step-back` returns to the version before, without internet. `loom step-forward` undoes that.
+- **Remove:** `sudo /opt/loomos/current/uninstall.sh`. Her world stays in `/home/loom`, unless you add `--with-her-world`.
+
+## Start from a stick
+
+    sudo src/build/stick.sh out                   # makes out/loomos-0.4.0-stick.img
+
+Write the image to a USB stick of 2 GB or more with any image writer. That erases the stick. Start the computer from it.
+Its own disk is not touched. Her world lives encrypted on the stick; type `passphrase` in the terminal (Ctrl+Alt+F2) to lock it.
+Set your keyboard and time zone in `loomos.txt` on the stick. Leaving her turns the computer off.
+Hold Esc while starting for a text only or a simple graphics start.
 
 ## Run on a Mac while developing
 
@@ -37,7 +52,8 @@ Run it again to update. `sudo ./src/uninstall.sh --with-user` removes everything
 | `src/app/scene.js` | The scene. Timing and movement are in `FEEL`, colours in `LIGHT`, both at the top |
 | `src/app/main.js` | Window, microphone permission, way out |
 | `src/app/voices/` | Her opening line, stored locally so it needs no internet |
-| `src/system/` | What the login screen starts |
+| `src/system/` | What the login screen starts, and the way back to the version before |
+| `src/build/` | Makes the tar and the stick |
 | `src/core/` | Her world, the conversation and her apps, without graphics or sound. Its messages are in [PROTOCOL.md](src/core/PROTOCOL.md) |
 | `src/terminal/loom.js` | Talk to her in a terminal: `cd src && npm run loom`, then `help`. It needs an OpenAI key, and what you type goes to OpenAI |
 | `src/test/` | `cd src && npm test`. Meetings with invented visitors cost money and run apart: `npm run visitors` |

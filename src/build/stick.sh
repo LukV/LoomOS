@@ -42,7 +42,7 @@ if [ ! -d "$work/base" ]; then
     systemd-sysv systemd-timesyncd udev dbus dbus-user-session libpam-systemd polkitd sudo kmod initramfs-tools zstd \
     "linux-image-$kernel" "linux-modules-$kernel" wireless-regdb firmware-sof-signed \
     linux-firmware-{amd-graphics,amd-misc,intel-graphics,intel-misc,intel-wireless,broadcom-wireless,marvell-wireless,mediatek,misc,qualcomm-wireless,realtek} \
-    network-manager wpasupplicant cryptsetup-bin e2fsprogs dosfstools fdisk procps less nano \
+    network-manager wpasupplicant cryptsetup-bin dmsetup e2fsprogs dosfstools fdisk procps less nano \
     console-setup kbd tzdata alsa-ucm-conf alsa-topology-conf rtkit \
     cage foot nodejs fonts-dejavu-core pipewire pipewire-pulse pipewire-alsa wireplumber \
     libnss3 libgbm1 libgl1-mesa-dri libegl1 libxss1 libgtk-3-0t64 libasound2t64 >"$work/apt.log" 2>&1 || { tail -20 "$work/apt.log"; exit 1; }
@@ -67,6 +67,7 @@ inside passwd -q -l loom; inside passwd -q -l root
 cp -r "$here/stick/files/." "$root/"
 chown -R root:root "$root/etc/systemd" "$root/etc/NetworkManager" "$root/etc/sudoers.d" "$root/etc/initramfs-tools" "$root/usr/local"
 chmod 440 "$root/etc/sudoers.d/loomos"
+inside runuser -u loom -- touch /home/loom/.hushlogin   # her words first, not Ubuntu's
 inside visudo -cq
 inside systemctl -q enable loomos-world loomos-stick NetworkManager systemd-timesyncd
 inside systemctl -q mask getty@tty1.service apt-daily.timer apt-daily-upgrade.timer motd-news.timer dpkg-db-backup.timer e2scrub_all.timer fstrim.timer \
