@@ -6,7 +6,13 @@
   "main": "app/main.js",
   "scripts": {
     "start": "electron . --windowed",
-    "kiosk": "electron ."
+    "kiosk": "electron .",
+    "test": "node --test test/*.test.js",
+    "visitors": "node test/visitors/meet.js",
+    "core": "node core/serve.js",
+    "loom": "node terminal/loom.js"
   },
-  "devDependencies": { "electron": "45.8.2" }
+  "devDependencies": {
+    "electron": "45.8.2"
+  }
 }

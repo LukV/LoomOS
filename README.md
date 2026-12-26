@@ -3,7 +3,8 @@
 A full-screen session with nothing in it but a thread of light and a voice.
 It answers one question: **do the first ten seconds feel like meeting someone?**
 
-There is no AI here yet, and nothing is recorded, stored or sent.
+In this scene there is no AI yet, and nothing is recorded, stored or sent. The conversation itself is being built
+beside it, in `src/core/`, and is not connected to the scene yet.
 
 ## Install on Ubuntu
 
@@ -37,6 +38,9 @@ Run it again to update. `sudo ./src/uninstall.sh --with-user` removes everything
 | `src/app/main.js` | Window, microphone permission, way out |
 | `src/app/voices/` | Her opening line, stored locally so it needs no internet |
 | `src/system/` | What the login screen starts |
+| `src/core/` | Her world, the conversation and her apps, without graphics or sound. Its messages are in [PROTOCOL.md](src/core/PROTOCOL.md) |
+| `src/terminal/loom.js` | Talk to her in a terminal: `cd src && npm run loom`, then `help`. It needs an OpenAI key, and what you type goes to OpenAI |
+| `src/test/` | `cd src && npm test`. Meetings with invented visitors cost money and run apart: `npm run visitors` |
 
 Log, when something is wrong: `/home/loom/.local/state/loomos/session.log`
 

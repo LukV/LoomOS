@@ -1,0 +1,155 @@
+# How the core and its clients talk
+
+The core owns the world and the conversation. Everything else is a client: terminal, light, voice, app frame, the app that is always there.
+Keep this file true: change it in the same edit as `serve.js`.
+
+## The line
+
+A Unix socket at `$XDG_RUNTIME_DIR/loomos/core.sock`, or the path in `LOOMOS_SOCKET`. For the same user only (0600 in a 0700 folder).
+Each message is one line of JSON, at most 2 MB.
+
+    ->  { "id": 1, "type": "hello", "protocol": 1, "can": ["apps"] }
+    <-  { "re": 1, "ok": true, "protocol": 1, "status": {...}, "turns": [...] }
+    <-  { "re": 2, "ok": false, "code": "no-screen", "message": "An app is made of light. ..." }
+    <-  { "type": "say", "turn": 1, "text": "Hello. I'm new here.", "kind": "opening" }
+
+- `id` is yours, and comes back as `re`. A message without `re` is an event, and every client gets every event.
+- `message` can be shown to a person. `code` is for programs. Unknown events and fields must be ignored.
+- `hello` comes first. `can` holds `"apps"` for a client that can show apps on a screen, and `"voice"` for one that carries the live voice.
+- In Node, use `client.js`: `const core = await connect({ can: ['apps'], start: true })`, `core.ask(type, more)`, `core.on(type, f)`.
+
+Codes that any request can give: `asleep`, `newer-world`, `older-world`, `busy`, `bad-value`, `unknown`, `protocol`, `fault`, `not-built`.
+From the AI service: `no-key`, `bad-key`, `unreachable`, `busy`, `refused`.
+
+## The conversation
+
+| Request | With | Does |
+|---|---|---|
+| `begin` | | "I am ready to hear her." She checks the connection and says her first line, once per conversation. Safe to repeat. Returns when it was said, or cannot be |
+| `stir` | | The person shows a sign of answering: a key, or sound at the microphone. Neither line of C16 is said after it |
+| `tell` | `text`, `via`: `text` or `voice` | Something they said that the core answers. Gives `turn`. `via: "voice"` means it was heard, so spelling is a guess |
+| `spoken` | `turn` | A voice finished saying the line of a `say` event. Starts the clock for the next line of C16 |
+| `leave` | | Ends the conversation for every client. The next `begin` greets again |
+
+| Event | With | Means |
+|---|---|---|
+| `say` | `turn`, `text`, `kind` | She says this. `kind`: `opening`, `silence` (a line of C16), `reply`, `stored` (a line kept on the computer) |
+| `turn` | `turn`, `who`: `you` or `her`, `text`, `via`, `cut` | Something was said elsewhere: by the person, or by the live voice itself. `cut` is true when she was interrupted |
+| `hush` | | They started to answer. Whoever is saying a `silence` line stops at once |
+| `thinking` | `on` | She is working on an answer |
+| `trouble` | `code`, `text` | She cannot hear or answer. `text` is her stored line, or `null` if she said it already. The core keeps trying |
+| `back` | | It works again. Something said meanwhile is answered now |
+| `left` | | The conversation is over |
+| `sent` | `to`, `what`, `bytes` | Something is leaving the computer (C23) |
+
+`turns` in the answer to `hello` is the conversation so far: `{ n, who, text, via }`. It is never on disk.
+
+## Live voice
+
+The key never leaves the core, so the core opens the session and the client brings the WebRTC offer.
+
+1. `hello` with `can: ["voice"]`, then `voice.start { sdp }` gives `{ sdp, speaksFirst }`. The session is made with who she is, the conversation so far, the voice
+   from the world and client delegation. If `speaksFirst`, the session itself says her first line. Without a word of it in 15 seconds the core says it in text.
+2. Report what was said, whole sentences at a time: `voice.heard { text }` for the person, `voice.said { text, opening, cut }` for her.
+   `opening: true` only for her first line, sent when it was heard to the end. `cut: true` with the part that was heard.
+3. Send `stir` as soon as the microphone hears someone, before there are words.
+4. On `session.delegation.created`, first report what was heard, then ask `voice.act`. The core calls the tools and gives `{ say, danger }`. Give `say` to the session as commentary for
+   that delegation, or a thinking note when it is empty.
+5. `voice.stop`, or closing the socket, ends it. The conversation goes on in text.
+
+| Request | With | Gives |
+|---|---|---|
+| `voice.start` | `sdp` | `sdp`, `speaksFirst` |
+| `voice.stop` | | |
+| `voice.heard`, `voice.said` | above | `turn` |
+| `voice.act` | | `say`, `danger` |
+| `voice.session` | | `session`: what `voice.start` would send, for tests. No key in it |
+| `voice.tools` | | `tools`: the definitions, for a model that can call tools itself |
+| `voice.tool` | `name`, `args` | `result` for that model. A way beside `voice.act`, not both for the same thing |
+
+| Event | With | Means |
+|---|---|---|
+| `voice` | `live` | The microphone goes to OpenAI, or no longer |
+| `voice.note` | `how`, `text` | Only while the voice is on. `say`: something happened that she should mention now, such as an app that is ready. `know`: context, not to be said |
+| `voice.changed` | `set` | The voice in the world changed. Use it from the next session |
+
+While the voice is on, `say` events of kind `silence` must be spoken by the voice, followed by `spoken`. Do not report them with `voice.said`: they are turns already.
+Kind `reply` answers something typed, and stays silent. Kind `stored`, and the `text` of `trouble`, are said from sound kept on the computer.
+
+## Apps on the screen
+
+The core decides which app is open, the frame draws it. One client with `can: ["apps"]` is the screen.
+`app` is the id from `app.json`, or `us` for the app that is always there. That one is drawn by LoomOS and not by the frame (A36).
+
+| Request | With | Does |
+|---|---|---|
+| `apps` | | Gives `icons` without showing them |
+| `icons` | `show`: `false` puts them away | Shows them on the screen |
+| `app.open` | `app`: an id, `us`, or `plus` for the plus | Opens it, closing the one that is open. `plus` starts a conversation (A28) |
+| `app.close` | `why`: `asked` or `done` | Closes it. Use it for the close icon, the key, and `done` from the app |
+| `app.pause`, `app.resume` | | |
+| `app.failed` | `app` | The frame ended it: crashed, too slow, too many requests. She says so |
+| `app.page` | `app`, `version` (without it: the current one) | `html`. Hand it to the sealed page, never to a page of LoomOS |
+| `app.change` | `app`, `asked` | Has a new version made. `asked` is in the person's words |
+| `app.put-back` | `app`, `version` (without it: the one before) | `app`, `name`, `was`, `now` |
+| `data.get` | `app` | `data`, or `null` |
+| `data.set` | `app`, `data` | Kept within a second. At most 256 KB. Allowed for a moment after `app.closed`, for what is saved after `stop` |
+
+| Event | With |
+|---|---|
+| `icons` | `show`, `icons`: `{ app, name, kind }`, `kind` is `always`, `made` or `plus`, in the order to draw |
+| `app.opened` | `app`, `name`, `version`, `needs` |
+| `app.closed` | `app`, `why`: `asked`, `done`, `next`, `failed`, `forgotten`, `left`, `screen-gone` |
+| `app.paused`, `app.resumed` | `app` |
+| `offer` | `because`: their words. She is offering an app in this turn |
+| `making` | `app` (`null` when it is new), `change` |
+| `made` | `ok`, `app`, `version`, `name`, or `code` when it failed |
+| `put-back` | `app`, `name`, `was`, `now` |
+
+The frame, not the core, limits what an app may ask (A4, A5, `thread.shape` and so on) and passes only `data.get` and `data.set` on, filling in `app` itself.
+A new version of the open app arrives as `app.closed` (`next`) and `app.opened`.
+Generated pages take colour and type from CSS variables that the frame sets from the look: `--loom-text`, `--loom-font`, `--loom-size`. They are transparent.
+
+## What she keeps
+
+| Request | With | Gives |
+|---|---|---|
+| `know` | | `items`: `{ id, label, value, from, forget }`, and `files`: `{ path, bytes }`, everything in the folder |
+| `file` | `path` | `text` of one file of the world |
+| `forget` | `what`: the `id` of an item, `sure` | Without `sure: true` nothing happens and it gives `asked`, `item` and `text` to ask with. With it: `forgotten` and `remains`, the files that still hold the words |
+| `name` | `who`: `you` or `her`, `name`, `say` | A typed name: the spelling is then sure |
+| `changes` | | `changes`: `{ kind, id, name, version, made, asked, repair, checked, current }` |
+| `look` | | `look`: complete and within its limits (W21), `version` |
+| `voice` | | `voice`: description, model, id |
+| `voice.id` | `voice`: an id, or `null` | |
+| `key` | `key` | Nothing. The key is kept outside the world and no message ever gives it back |
+
+Events: `names { names }`, `forgotten { id }`, `key.changed`, `voice.changed`. After `forgotten`, ask `know` again and drop what you hold of the conversation.
+
+## The computer, and moving
+
+| Request | With | Does |
+|---|---|---|
+| `status` | | `version`, `world` (`awake`, `asleep`, or why it is refused), `met`, `talking`, `trouble`, `key` (only whether there is one), `voice`, `screen`, `making`, `open`, `sent`, `system` |
+| `networks`, `network.join` | `name`, `password` | The password goes to the system only |
+| `passphrase` | `passphrase` | For the stick (W10) |
+| `pack` | `file`, `passphrase` | `file`, `bytes`. Then ask whether she is leaving, and send `sleep` if so (W13) |
+| `unpack` | `file`, `passphrase` | Refused with `awake` unless this world is asleep or nothing happened in it yet (W14) |
+| `sleep`, `wake` | `sure` for `wake` | `wake` first gives `asked` and `text` |
+| `stop` | | Stops the core after saving |
+
+Event: `world { state }`. After it, start again with `begin`.
+
+## Who fills which seam
+
+| Part | Fills | Keeps |
+|---|---|---|
+| Voice and light | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
+| Pack, unpack, the always-there app | `pack.js` (`pack`, `unpack`). The app draws `know`, `look`, `voice`, `status` | What `core.js` decides about when it is allowed |
+| App frame and icons | A client with `apps` | `app.*`, `data.*`, `icons` |
+| Maker and checker | `maker.js` (`make`). For the second check: listen to `app.opened`, use `app.page`. A repair goes in with `core.apps.change(id, made, { repair })` during a pause, and has no message yet because it runs inside the core | What `make` is given and gives back |
+| Installer and stick | `system.js` | The names in it |
+
+Another AI: `LOOMOS_AI=path/to/file.js`, a class with the methods listed at the top of `ai.js`. `src/test/fake-ai.js` is one, so every part can be tried without a key.
+Other settings: `LOOMOS_WORLD`, `LOOMOS_SOCKET`, `LOOMOS_KEY_FILE`, `LOOMOS_LOG`.
+The log holds kinds of faults, never what was said, a name, a key or a password.
