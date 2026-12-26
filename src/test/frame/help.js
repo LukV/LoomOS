@@ -114,7 +114,7 @@ async function open(id, body, options) {
 }
 async function result(id, body, options, ms = 5000) {
   const a = await open(id, body, options);
-  await until(() => docs.has(id) || a.log.end, ms, `a result from ${id}`);
+  await until(() => docs.get(id)?.result || a.log.end, ms, `a result from ${id}`);
   assert.equal(a.log.end, null);
   const [state, value] = docs.get(id).result;
   assert.equal(state, 'ok', value);
