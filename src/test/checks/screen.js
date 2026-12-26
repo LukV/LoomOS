@@ -3,9 +3,6 @@
 //   LOOMOS_SOCKET=... xvfb-run -a node_modules/.bin/electron test/checks/screen.js
 // Writes what happens on the screen as JSON lines, so that a test can see it.
 const { app, BrowserWindow } = require('electron');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { connect } = require('../../core/client.js');
 const { openApp } = require('../../app/frame.js');
 const { serveChecks } = require('../../app/check.js');
@@ -19,27 +16,21 @@ app.whenReady().then(async () => {
   window.webContents.focus();
   const core = await connect({ can: ['apps'] });
   await serveChecks({ core, window });
-  let frame = null, open = null;
+  let frame = null;
   core.on('app.opened', async (m) => {
     if (m.app === 'us') return;
-    open = m.app;
-    const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'loomos-shown-')), m.app);
-    fs.mkdirSync(folder);
     const { html } = await core.ask('app.page', { app: m.app, version: m.version });
-    fs.writeFileSync(path.join(folder, 'index.html'), html);
-    fs.writeFileSync(path.join(folder, 'app.json'), JSON.stringify({ id: m.app, needs: m.needs }));
     let first = true;
     const mine = frame = openApp({
-      folder, window,
+      id: m.app, html, needs: m.needs, window,
       store: { get: async (id) => (await core.ask('data.get', { app: id })).data, set: (id, data) => core.ask('data.set', { app: id, data }).then(() => {}) },
-      light: { shape: (v) => { if (first) { first = false; tell('light', { app: m.app, version: m.version }); } void v; }, freeze() {}, release() {} },
+      light: { shape() { if (first) { first = false; tell('light', { app: m.app, version: m.version }); } }, freeze() {}, release() {} },
       sound: { play() {}, silence() {} },
-      onEnd: () => fs.rmSync(path.dirname(folder), { recursive: true, force: true }),
     });
     await mine.ready;
     mine.start();
   });
-  core.on('app.closed', () => { frame?.stop(); frame = open = null; });
+  core.on('app.closed', () => { frame?.stop(); frame = null; });
   core.on('app.paused', () => frame?.pause());
   core.on('app.resumed', () => frame?.resume());
   setInterval(() => { if (window.webContents.isFocused() !== window.focusedBefore) { window.focusedBefore = window.webContents.isFocused(); tell('focus', { shell: window.focusedBefore }); } }, 20);

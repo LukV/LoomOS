@@ -9,9 +9,6 @@
 //   report  { log: [[ms, what, values, error]], problems, ended, data }, ms counted on the page's own clocks
 //           `what` is a request, `loomos` with the step, or `text` with the words on the screen
 const { webContents } = require('electron');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
 const { openApp } = require('./frame.js');
 
 const MOST = 12_000;      // lines in a log, so that it fits in one message
@@ -33,21 +30,17 @@ const faster = (speed) => `<script>(() => {
 const inFront = (html, script) => { const m = html.match(/^\s*(?:<!doctype[^>]*>)?/i)[0]; return m + script + html.slice(m.length); };
 
 async function runCheck({ window, html, needs, data = null, steps, speed = 1, signal }) {
-  const folder = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'loomos-check-')), 'copy');   // 0700
   const report = { log: [], problems: [], ended: null, data: structuredClone(data) };
   let frame, looking, began = performance.now();
   const note = (...line) => { if (report.log.length < MOST) report.log.push([Math.round((performance.now() - began) * speed), ...line]); };
   try {
-    fs.mkdirSync(folder, { mode: 0o700 });
-    fs.writeFileSync(path.join(folder, 'index.html'), speed === 1 ? html : inFront(html, faster(speed)), { mode: 0o600 });
-    fs.writeFileSync(path.join(folder, 'app.json'), JSON.stringify({ id: 'copy', name: 'copy', needs }), { mode: 0o600 });
     const { width, height } = window.getContentBounds();
     const focused = webContents.getFocusedWebContents();
     const nothing = () => {};
     let ended;
     const end = new Promise((ok) => { ended = ok; });
     frame = openApp({
-      folder, window,
+      id: 'copy', html: speed === 1 ? html : inFront(html, faster(speed)), needs, window,
       // One column of pixels stays on the screen. Fully outside it, Chromium gives a page no frames to draw in.
       bounds: { x: 1 - width, y: 0, width, height },
       store: { get: () => report.data, set: (_id, document) => { report.data = document; } },
@@ -59,7 +52,6 @@ async function runCheck({ window, html, needs, data = null, steps, speed = 1, si
         goodbye: steps.findLast(([step]) => step === 'stop')?.[1],
       },
     });
-    fs.rmSync(path.dirname(folder), { recursive: true });       // openApp has read it, and nothing should stay behind
     await frame.ready.catch(() => {});
     // A page that loads takes the keyboard, and the person may be typing or using an app.
     if (frame.view.webContents.isDestroyed() === false && frame.view.webContents.isFocused() && focused && !focused.isDestroyed()) focused.focus();
@@ -97,7 +89,6 @@ async function runCheck({ window, html, needs, data = null, steps, speed = 1, si
   } finally {
     clearInterval(looking);
     frame?.close();
-    fs.rmSync(path.dirname(folder), { recursive: true, force: true });
   }
 }
 

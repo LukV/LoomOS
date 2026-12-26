@@ -185,7 +185,8 @@ class Checker {
       if (!report || signal?.aborted) return { faults: [], better: null, offline: true };
       seen.push({ ...measure(report, page), speed: plan.speed });
     }
-    const faults = [...new Set(seen.flatMap((s) => s.faults))];
+    // Both runs find the same fault with other numbers. Once is enough for the maker, and for who reads `changes`.
+    const faults = [...new Map(seen.flatMap((s) => s.faults).reverse().map((f) => [f.slice(0, 24), f])).values()].reverse();
     if (faults.length) return { faults, better: null, by: 'code' };
     const r = await this.core.ai.converse({
       model: MODEL, instructions: JUDGE, schema: VERDICT, signal, about: 'how the app behaved, and your words that it was made from',

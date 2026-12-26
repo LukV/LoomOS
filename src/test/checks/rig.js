@@ -20,7 +20,7 @@ exports.rig = async ({ ai, screen = true, dir = fs.mkdtempSync(path.join(os.tmpd
   let child = null;
   const show = () => new Promise((ok, no) => {
     const args = [exports.electron(), ...(process.getuid() === 0 ? ['--no-sandbox'] : []), path.join(__dirname, 'screen.js')];
-    child = spawn(process.env.DISPLAY ? args.shift() : 'xvfb-run', process.env.DISPLAY ? args : ['-a', ...args], { env: { ...process.env, LOOMOS_SOCKET: socket }, stdio: ['ignore', 'pipe', 'pipe'] });
+    child = spawn(process.env.DISPLAY ? args.shift() : 'xvfb-run', process.env.DISPLAY ? args : ['-a', ...args], { env: { ...process.env, LOOMOS_SOCKET: socket }, stdio: ['ignore', 'pipe', 'pipe'], detached: true });
     let rest = '', errors = '';
     child.stderr.on('data', (d) => { errors = (errors + d).slice(-2000); });
     child.stdout.on('data', (d) => {
@@ -34,6 +34,7 @@ exports.rig = async ({ ai, screen = true, dir = fs.mkdtempSync(path.join(os.tmpd
   const until = async (test, ms, what) => {
     for (const end = Date.now() + ms; ;) { const r = test(); if (r) return r; if (Date.now() > end) throw new Error(`waited ${ms} ms for ${what}`); await exports.sleep(20); }
   };
-  const stop = async () => { me.close(); await running.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
+  // The whole group, because xvfb-run starts an X server and Electron, and those outlive it.
+  const stop = async () => { me.close(); await running.stop(); try { if (child) process.kill(-child.pid); } catch { /* it has gone */ } fs.rmSync(dir, { recursive: true, force: true }); };
   return { ...running, me, seen, shown, log, dir, show, until, stop };
 };

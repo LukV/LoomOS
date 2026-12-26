@@ -2,6 +2,7 @@
 // The checks of the maker and the checker with the real AI. They cost money, so nothing runs them by itself.
 //   node test/checks/real.js made [folder]     K13: ten apps from ten people, kept in the folder, and false alarms of the second look
 //   node test/checks/real.js faults [folder]   K15: a fault planted in each of those, by another model
+//   node test/checks/real.js invented [folder] The same, with faults that a model invents, so that nobody who knows the checker chose them
 //   node test/checks/real.js change            K14: changed and put back, ten times, with the time of it
 //   node test/checks/real.js time [n]          K12: from her offer to the first breath on the screen, through the whole core
 // Behind a proxy, Node needs NODE_USE_ENV_PROXY=1. It needs xvfb-run, or a screen.
@@ -26,6 +27,8 @@ const FAULTS = [
   'Every breath is a little shorter than the one before, so that after two minutes it goes clearly too fast.',
   'After every breath in, the light stands still for three more seconds before it shrinks.',
 ];
+const INVENT = `You test how well a checker finds faults in small apps that guide breathing. The page moves a circle of light through loom.ask('thread.shape', ...), which grows to breathe in and shrinks to breathe out, and hears start, pause, resume and stop. Think of ten different mistakes that a programmer could really make in such a page and that the person who uses it would notice within a few minutes. The page still loads and gives no error at first. Vary them: time, light, words, pausing, going on, ending. Each in one precise sentence that another programmer can carry out.`;
+const TEN = { type: 'object', additionalProperties: false, required: ['faults'], properties: { faults: { type: 'array', items: { type: 'string' } } } };
 const PLANT = 'You get a small web page that guides breathing with a circle of light, and a fault to put into it for a test of a checker. Put in exactly that fault, in a natural way, as a programmer could have made it by mistake. Leave everything else as it is, let it run without errors, and leave no comment or hint about it. Reply with the whole page.';
 const PAGE = { type: 'object', additionalProperties: false, required: ['html'], properties: { html: { type: 'string' } } };
 
@@ -55,10 +58,15 @@ const RUNS = {
     console.log(`made ${good.length} of ${got.length}, median ${median(good.map((g) => g.seconds)).toFixed(1)} s, slowest ${Math.max(...good.map((g) => g.seconds)).toFixed(1)} s, alarms by the second look on ${good.filter((g) => g.alarms).length}`);
     return { ai, r };
   },
-  async faults(folder) {
+  async invented(folder) {
+    const ai = new OpenAI();
+    const { faults } = JSON.parse((await ai.converse({ model: 'gpt-6.1-terra', instructions: INVENT, input: [{ role: 'user', content: 'Ten, please.' }], schema: TEN })).text);
+    return RUNS.faults(folder, faults.slice(0, 10));
+  },
+  async faults(folder, list = FAULTS) {
     const ai = new OpenAI(), r = await rig({ ai });
     const pages = PEOPLE.map((_, i) => JSON.parse(fs.readFileSync(path.join(folder, `${i}.json`), 'utf8')));
-    const found = await eachOf(FAULTS, async (fault, i) => {
+    const found = await eachOf(list, async (fault, i) => {
       const page = pages[i];
       const { html } = JSON.parse((await ai.converse({ model: 'gpt-6.1-terra', instructions: PLANT, input: [{ role: 'user', content: JSON.stringify({ fault, page: page.html }) }], schema: PAGE })).text);
       fs.writeFileSync(path.join(folder, `${i}-planted.html`), html);
@@ -130,7 +138,7 @@ const RUNS = {
 
 (async () => {
   const [what, more] = process.argv.slice(2);
-  if (!RUNS[what] || !key.known) { console.error('made, faults, change or time. This talks to OpenAI and costs money, so it needs a key where LoomOS keeps it, or LOOMOS_KEY_FILE.'); process.exit(2); }
+  if (!RUNS[what] || !key.known) { console.error('made, faults, invented, change or time. This talks to OpenAI and costs money, so it needs a key where LoomOS keeps it, or LOOMOS_KEY_FILE.'); process.exit(2); }
   const { ai, r } = await RUNS[what](more || (what === 'time' ? 10 : path.join(os.tmpdir(), 'loomos-made')));
   console.log(`spent $${ai.dollars.toFixed(3)}`);
   await r?.stop();

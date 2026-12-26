@@ -3,8 +3,6 @@
 //   npm run test:checks      needs Electron, and xvfb-run or a screen
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
 const { rig, sleep } = require('./rig.js');
 const { plans } = require('../../core/checker.js');
 const { measure } = require('../../core/measure.js');
@@ -25,10 +23,8 @@ loom.on('pause', () => { ${pause} }); loom.on('stop', () => { ${stop} });
 </script>`;
 const RHYTHM = [{ in: 2.5, hold: 0, out: 2.5, rest: 0 }];
 const [real, fast] = plans({ rhythm: RHYTHM, needs: ['thread'] });
-const left = () => fs.readdirSync(os.tmpdir()).filter((f) => f.startsWith('loomos-check-'));
 
 test('pages in the sealed frame', { timeout: 200_000 }, async (t) => {
-  const before = left().length;
   const it = await rig({ ai: new FakeAI({ page: () => ({ name: 'Breathing', html: page(), rhythm: RHYTHM }) }), checks: { settle: 100 } });
   t.after(() => it.stop());
   await it.until(() => it.core.checker.client(), 5000, 'the checker');
@@ -79,6 +75,5 @@ test('pages in the sealed frame', { timeout: 200_000 }, async (t) => {
     await it.until(() => it.core.apps.version('breathing').second, 60_000, 'the second look');
     assert.equal(it.core.apps.version('breathing').second, 'passed');
   });
-  assert.equal(left().length, before);                      // nothing of a copy stays on the disk
   assert.deepEqual(it.log, []);
 });
