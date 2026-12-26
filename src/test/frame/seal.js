@@ -21,7 +21,7 @@ for (const [name, attack] of Object.entries(attacks.out)) test(`nothing gets out
   await sleep(slow + 300);
   await silent();
   assert.equal(BrowserWindow.getAllWindows().length, windows, 'a window opened');
-  assert.equal(frame.view.webContents.getURL(), 'loom-app:page');
+  assert.match(frame.view.webContents.getURL(), /^loom-app:page(#x)?$/);
   assert.equal(log.end, null);
 });
 

@@ -1,5 +1,6 @@
 'use strict';
 // The only place that talks to the AI service. Anything with the same methods can take its place:
+// `reached`: whether the service answered the last time, or null.
 //   ready()                       -> null when it can be used, or a reason: no-key, bad-key, unreachable, busy, refused
 //   converse({ model, instructions, input, tools, schema, signal, about }) -> { text, calls: [{ id, name, args }], items }
 //   openVoice({ session, sdp, about })  -> { sdp }. Code bad-voice when the service does not know the voice
@@ -33,7 +34,7 @@ const key = {
 };
 
 class OpenAI {
-  constructor({ onSent = () => {} } = {}) { this.onSent = onSent; this.dollars = 0; }
+  constructor({ onSent = () => {} } = {}) { this.onSent = onSent; this.dollars = 0; this.reached = null; }
 
   async request(method, route, body, { signal, about, wait = WAIT, voice = false } = {}) {
     const secret = key.read();
@@ -51,12 +52,14 @@ class OpenAI {
           method, body: payload, signal: stop.signal,
           headers: { Authorization: `Bearer ${secret}`, ...(payload && { 'Content-Type': 'application/json' }) },
         });
+        this.reached = true;
         if (r.ok) return await r.json();
         // Of what the service says about an error only this is used: whether it is about the voice (W22).
         if (r.status < 500 && voice && /voice/.test(JSON.stringify(await r.json().then((j) => [j.error?.param, j.error?.code]).catch(() => '')))) throw new Refused('bad-voice', 'The AI service does not know this voice.');
         await r.body?.cancel().catch(() => {});
       } catch (err) {
         if (signal?.aborted || err.refused) throw err;
+        this.reached = false;
         throw new Refused('unreachable', 'The AI service cannot be reached.');
       } finally { clearTimeout(limit); signal?.removeEventListener('abort', give); }
       if (r.status === 401 || r.status === 403) throw new Refused('bad-key', 'The AI service does not accept the key.');
@@ -66,7 +69,7 @@ class OpenAI {
   }
 
   async ready() {
-    try { await this.request('GET', '/models', null, { wait: 8000 }); return null; } catch (err) { return err.code || 'unreachable'; }
+    try { await this.request('GET', '/models', null, { wait: 8000, about: 'the key, to see whether the service answers' }); return null; } catch (err) { return err.code || 'unreachable'; }
   }
 
   async converse({ model = TALK, instructions, input, tools = [], schema, signal, about }) {

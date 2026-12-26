@@ -57,8 +57,9 @@ const colour = (v) => Array.isArray(v) && v.length === 3 && v.every((c) => numbe
 const three = (v) => Array.isArray(v) && v.length === 3 && v.every(colour);
 const day = (v) => Array.isArray(v) && v.length >= 2 && v.length <= 24 && v[v.length - 1][0] === 24
   && v.every((s, i) => Array.isArray(s) && number(s[0], [0, 24]) && (!i || s[0] > v[i - 1][0]) && colour(s[1]) && colour(s[2]) && number(s[3], [0, 1]));
-// Letters, spaces, commas and quotes only: this ends up in a style sheet.
-const family = (v) => typeof v === 'string' && v.length < 120 && /^[\w ,"'-]+$/.test(v);
+// This ends up in a style sheet, where one loose quote or a word such as `inherit` would take the colour of all text with it.
+const FONT = /^(?:"[\w -]+"|'[\w -]+'|[a-z_][\w-]*(?: [a-z_][\w-]*)*)$/i;
+const family = (v) => typeof v === 'string' && v.length < 120 && v.split(',').map((f) => f.trim()).every((f) => FONT.test(f) && !/^(inherit|initial|unset|revert|revert-layer|default)$/i.test(f));
 
 const luminance = (c) => {
   const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; });
@@ -66,7 +67,12 @@ const luminance = (c) => {
 };
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const middle = (set) => [0, 1, 2].map((i) => set.reduce((n, c) => n + c[i], 0) / set.length);
+const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 const apart = (a, b) => Math.hypot(...middle(a).map((v, i) => v - middle(b)[i]));
+
+// The type colours come as a pair, and a look may give them the other way round.
+const darker = ({ type }) => (luminance(type.onLight) < luminance(type.onDark) ? type.onLight : type.onDark);
+const lighter = ({ type }) => (darker({ type }) === type.onLight ? type.onDark : type.onLight);
 
 // W21: whatever is missing or out of range comes from Clay. Never throws, whatever it is given.
 function clean(given) {
@@ -84,10 +90,20 @@ function clean(given) {
   }
   // Together some values can still break a rule, although each is fine alone.
   const restore = (group, ...names) => { for (const n of names) { out[group][n] = structuredClone(CLAY[group][n]); replaced.push(`${group}.${n}`); } };
-  for (const g of ['light', 'dark']) if (apart(out[g].you, out[g].her) < 40) restore(g, 'you', 'her');      // L13
+  // L13, also in the evening, when the light is on its way from one set of colours to the other.
+  const during = (who, f) => out.light[who].map((c, i) => mix(c, out.dark[who][i], f));
+  if ([0, 0.25, 0.5, 0.75, 1].some((f) => apart(during('you', f), during('her', f)) < 40)) for (const g of ['light', 'dark']) restore(g, 'you', 'her');
+  // White lines on a white wall: she would look switched off (L5).
+  const seen = () => out.room.day.every(([, top, bottom, dark]) => ['rest', 'you', 'her'].every((who) => contrast(middle(during(who, dark)), mix(top, bottom, 0.5)) >= 1.3));
+  if (!seen()) { for (const g of ['light', 'dark']) restore(g, 'rest', 'you', 'her'); if (!seen()) restore('room', 'day'); }
   if (contrast(out.type.onDark, out.type.onLight) < 12) restore('type', 'onDark', 'onLight');               // L12: one of the two always reads
+  // L12: the cross on its dark glass, also when a white app shines through it.
+  if (contrast(out.icons.colour, darker(out)) < 4.5 || contrast(out.icons.colour, mix(darker(out), [255, 255, 255], 0.38)) < 3) restore('icons', 'colour');
   if (out.lines.thinnest > out.lines.thickest) restore('lines', 'thinnest', 'thickest');
+  // The same for a few hairs of light: about an eighth of what Clay draws is the least that is still seen.
+  const { count, thinnest, thickest, strengthDay, strengthNight } = out.lines;
+  if (count * (thinnest + thickest) * Math.min(strengthDay, strengthNight) < 1.5) restore('lines', 'count', 'thinnest', 'thickest', 'strengthDay', 'strengthNight');
   return { look: out, replaced };
 }
 
-module.exports = { CLAY, clean, contrast };
+module.exports = { CLAY, clean, contrast, darker, lighter };

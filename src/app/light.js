@@ -106,6 +106,8 @@
       if (this.painting && (this.painting.W !== W || this.painting.H !== H)) this.painting = null;
       if (!this.painting) {
         const sheet = this.spare || document.createElement('canvas');
+        // The graphics process can end (a driver, an app that was stopped, a computer that slept) and takes the painted room along.
+        sheet.oncontextrestored = () => { this.painted = this.spare = this.painting = null; };
         if (sheet.width !== W || sheet.height !== H) { sheet.width = W; sheet.height = H; }
         this.painting = { sheet, W, H, now, room, row: 0, g: sheet.getContext('2d', { alpha: false }) };
       }
@@ -193,11 +195,21 @@
           G.addColorStop(u, css([0, 1, 2].map((k) => (A[k] * r + B[k] * y + C[k] * h) / total), alpha.toFixed(3)));
         }
         const path = new Path2D(), whole = Math.round(o.k);
+        let first, last;
         for (let i = 0; i <= POINTS; i++) {
           const x = i / POINTS, v = mix(Math.sin(o.p + x * o.k * 6.283 + t * o.v * 1.1), Math.sin(o.p + x * whole * 6.283 + t * o.v * 1.1), m) * o.s * O[i];
-          path.lineTo(X[i] + NX[i] * v, Y[i] + NY[i] * v);
+          last = [X[i] + NX[i] * v, Y[i] + NY[i] * v];
+          first ||= last;
+          path.lineTo(...last);
         }
-        g.strokeStyle = G; g.lineWidth = o.w; g.stroke(path);
+        g.strokeStyle = G; g.lineWidth = o.w;
+        // The two ends of a line would meet as blunt cuts, with a seam between them. What is still open between them fills in slowly.
+        const closing = smooth((m - 0.975) / 0.02);
+        if (closing === 1) path.closePath();
+        else if (closing > 0) {
+          g.globalAlpha = closing; g.beginPath(); g.moveTo(...last); g.lineTo(...first); g.stroke(); g.globalAlpha = 1;
+        }
+        g.stroke(path);
         if (small) { small.strokeStyle = G; small.lineWidth = o.w; small.stroke(path); }
       }
       if (!small) return;

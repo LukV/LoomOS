@@ -78,12 +78,17 @@ function place(dir) {
 }
 
 const text = (v) => v === null || typeof v === 'string';
-const person = (p) => p && typeof p === 'object' && text(p.name) && text(p.say) && [null, 'guess', 'sure'].includes(p.spelling);
+// Names end up in what the model is told, so a world from elsewhere may not hold whole texts there.
+// Also refused: characters that turn the direction of the writing around, because they make a name look like another.
+const UNFIT = /[\p{Cc}\u2028-\u202e\u2066-\u2069<>{}]/u;
+const short = (v, most) => v === null || (typeof v === 'string' && v.length <= most && !UNFIT.test(v));
+const VOICE_ID = /^[A-Za-z0-9_-]{1,100}$/;
+const person = (p) => p && typeof p === 'object' && short(p.name, 60) && short(p.say, 80) && [null, 'guess', 'sure'].includes(p.spelling);
 const SHAPES = {
   world: (w) => Number.isInteger(w?.format) && typeof w.id === 'string' && text(w.met) && ['awake', 'asleep'].includes(w.state),
   names: (n) => person(n?.you) && person(n?.her),
-  voice: (v) => typeof v?.description === 'string' && typeof v.model === 'string' && text(v.id),
-  looks: (l) => Number.isInteger(l?.current) && Array.isArray(l.versions) && l.versions.every((v) => Number.isInteger(v?.n)) && l.versions.some((v) => v.n === l.current),
+  voice: (v) => typeof v?.description === 'string' && v.description.length <= 2000 && /^gpt-live[\w.-]{0,40}$/.test(v.model) && (v.id === null || VOICE_ID.test(v.id)),
+  looks: (l) => Number.isInteger(l?.current) && Array.isArray(l.versions) && l.versions.every((v) => Number.isInteger(v?.n) && text(v.asked ?? null)) && l.versions.some((v) => v.n === l.current),
 };
 
 class World {
@@ -211,13 +216,13 @@ class World {
   settleName(who, { name, say = null, sure = false, typed = false, another = false }) {
     if (!['you', 'her'].includes(who)) refuse('bad-value', 'That is not one of us.');
     name = typeof name === 'string' ? name.replace(/\s+/g, ' ').trim() : '';
-    if (!name || name.length > 60 || /[\p{Cc}<>{}]/u.test(name)) refuse('bad-value', 'I cannot use that as a name.');
+    if (!name || name.length > 60 || UNFIT.test(name)) refuse('bad-value', 'I cannot use that as a name.');
     const old = this.names[who];
     if (old.spelling === 'sure' && old.name !== name && !typed && !another) return { ...old, kept: true };
     const same = old.name !== null && old.name.toLowerCase() === name.toLowerCase();
     this.names[who] = {
       name,
-      say: (typeof say === 'string' && say.trim().slice(0, 80)) || (old.say && (same || alike(old.name, name)) ? old.say : null),
+      say: (typeof say === 'string' && say.replaceAll(new RegExp(UNFIT, 'gu'), ' ').trim().slice(0, 80)) || (old.say && (same || alike(old.name, name)) ? old.say : null),
       spelling: typed || sure || (same && old.spelling === 'sure') ? 'sure' : 'guess',
     };
     this.saveNames();
@@ -225,7 +230,7 @@ class World {
   }
 
   setVoiceId(id) {
-    if (id !== null && !/^[A-Za-z0-9_-]{1,100}$/.test(id)) refuse('bad-value', 'That does not look like a voice id.');
+    if (id !== null && !VOICE_ID.test(id)) refuse('bad-value', 'That does not look like a voice id.');
     this.voice = { ...this.voice, id };
     save(this.file('voice.json'), this.voice);
   }
@@ -265,4 +270,4 @@ function alike(a, b) {
   return row[b.length] <= Math.max(1, Math.floor(Math.min(a.length, b.length) / 3));
 }
 
-module.exports = { World, FORMAT, UNFINISHED, ARRIVING, save, saveFolder, writeSynced, syncFolder, walk, place, alike, wellFormed: SHAPES };
+module.exports = { World, FORMAT, UNFINISHED, ARRIVING, save, saveFolder, writeSynced, syncFolder, walk, place, alike, short, UNFIT, wellFormed: SHAPES };

@@ -28,6 +28,7 @@ const LIMITS = Object.freeze({
   memory: 512 * MB, watchEvery: 100,
   blocked: 250, blockedAnyway: 1500, // ms the main process may stand still: with a busy app, and whoever is to blame
   slowFrame: 300, slowTicks: 6,     // her light is slow when two frames take this many ms; end the app after 0.6 s of that
+  copyLeaves: 800,                  // ms that the work of a copy may still hold her light after it was ended
   freed: 500,                       // ms without two frames after the app has gone, before the graphics start again
   frames: 8,                        // pages inside its page. Each costs the main process 10 ms or more
   hangs: 20,                        // looks (of watchEvery) without an answer from its page: 2 s
@@ -154,23 +155,28 @@ function unguardApp(pid) {
 
 // All pages are drawn by one graphics process, so a page that is heavy to draw slows her light too.
 // Answers true once that has lasted. Says nothing when her light was already slow or is not on screen.
-function lightWatch(window) {
-  let since = 0, slow = 0, usable = false;
+// While a copy runs out of sight (app/check.js) it is the first to be suspected, and the app in use gets a fresh start after it.
+let copies = 0, copyGone = -Infinity;
+function lightWatch(window, isCopy) {
+  let since = 0, slow = 0, limit = 0; // 0 until her light has been seen moving
   const twoFrames = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))';
   const probe = () => {
     if (window.isDestroyed()) return;
     since = performance.now();
     window.webContents.executeJavaScriptInIsolatedWorld(990, [{ code: twoFrames }]).then(() => {
-      if (performance.now() - since < LIMITS.slowFrame) { slow = 0; usable = true; }
+      const took = performance.now() - since;
+      if (!limit && took < LIMITS.slowFrame) limit = Math.max(LIMITS.slowFrame, took * 4); // a heavy look on a slow computer is not the app's doing
+      if (took < limit) slow = 0;
       since = 0;
     }, () => { since = 0; });
   };
   probe(); // before the app draws anything
-  const slowFor = () => (since && usable ? performance.now() - since : 0);
+  const slowFor = () => (since && limit ? performance.now() - since : 0);
   const tick = () => {
     if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) { slow = 0; return false; }
     if (!since) probe();
-    else if (slowFor() > LIMITS.slowFrame) slow += 1;
+    else if (!isCopy && (copies || performance.now() - copyGone < LIMITS.copyLeaves)) slow = 0;
+    else if (slowFor() > limit) slow += 1;
     return slow >= LIMITS.slowTicks;
   };
   // Work the app left in the graphics process can hold her light for many seconds more. Chromium starts that process
@@ -207,14 +213,20 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
       nodeIntegrationInSubFrames: true, // gives no Node here: it runs the preload script in frames inside the app too
       sandbox: true, contextIsolation: true, nodeIntegration: false,
       devTools: false, spellcheck: false, disableDialogs: true,
+      focusOnNavigation: false,    // the keyboard is never for an app (A19), and a copy that loads would swallow what is being typed
       webgl: false,                // an endless shader would stop the graphics process she draws with
       backgroundThrottling: false, // its timing must not depend on what is in front
     },
   });
   view.setBackgroundColor('#00000000'); // A20
+  // Behind a page that covers everything Chromium draws her only once a second: her voice would falter, and the app would be
+  // taken for one that slows her light. A corner nobody sees keeps a few of her pixels in the picture.
+  view.setBorderRadius(2);
   const wc = view.webContents;
   let state = 'loading'; // loading, ready, running, paused, stopped, closed
-  const watch = window && lightWatch(window);
+  const isCopy = Boolean(seen.ask);
+  const watch = window && lightWatch(window, isCopy);
+  if (isCopy) copies += 1;
   let pid = 0, watchTimer, loadTimer, goodbyeTimer, failReady, closed;
   const whenClosed = new Promise((resolve) => { closed = resolve; });
 
@@ -230,6 +242,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   function close(reason = 'closed') {
     if (state === 'closed') return;
     const last = state;
+    if (isCopy) { copies -= 1; copyGone = performance.now(); }
     if (pid && !guard.shared.includes(pid, 1)) reason = 'kept LoomOS from its work';
     state = 'closed';
     clearInterval(watchTimer); clearTimeout(loadTimer); clearTimeout(goodbyeTimer);

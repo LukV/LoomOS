@@ -76,10 +76,10 @@ async function run() {
     await js('document.getElementById("files").open = false');
     return items.length;
   };
-  // L12: the text against the pixels of the room it stands on, everywhere, at every hour.
+  // L12: the text against the pixels of the room it stands on, everywhere in the column where text can be, at every hour.
   const reads = () => js(`(() => {
     const lum = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; }); return .2126 * r + .7152 * g + .0722 * b; };
-    const cv = document.getElementById('room'), g = cv.getContext('2d'), px = g.getImageData(0, 0, cv.width, cv.height - 100).data;
+    const cv = document.getElementById('room'), g = cv.getContext('2d'), k = document.getElementById('know').getBoundingClientRect(), px = g.getImageData(k.left - 8, 0, k.width + 16, cv.height - 100).data;
     let least = 99;
     for (const sel of ['h1', 'small']) { const t = lum(getComputedStyle(document.querySelector(sel)).color.match(/[\\d.]+/g).slice(0, 3).map(Number));
       for (let i = 0; i < px.length; i += 4 * 997) { const b = lum([px[i], px[i + 1], px[i + 2]]); least = Math.min(least, (Math.max(t, b) + .05) / (Math.min(t, b) + .05)); } }
@@ -156,11 +156,12 @@ async function run() {
     }
   });
   await picture('us-narrow');
+  const ink = (c) => [c, c, c], INK = { rest: ink([60, 40, 40]), you: ink([0, 90, 110]), her: ink([170, 60, 0]) };   // or it would not be seen on white, and be replaced
   await check('K29, L12: it follows the look, and reads at every hour with every look', async () => {
     let least = 99;
     const looks = { clay: CLAY,
       tech: { ...CLAY, room: { day: [[6, [58, 104, 112], [30, 66, 74], 0.6], [12, [52, 100, 108], [26, 60, 68], 0.6], [20, [20, 50, 58], [10, 28, 34], 1], [24, [8, 22, 26], [3, 10, 13], 1]] }, type: { ...CLAY.type, family: 'monospace' } },
-      white: { ...CLAY, room: { day: [[0, [255, 255, 255], [255, 255, 255], 0], [24, [255, 255, 255], [255, 255, 255], 0]] }, type: { ...CLAY.type, size: 60 } },
+      white: { ...CLAY, room: { day: [[0, [255, 255, 255], [255, 255, 255], 0], [24, [255, 255, 255], [255, 255, 255], 0]] }, light: INK, dark: INK, type: { ...CLAY.type, size: 60 } },
       harsh: { ...CLAY, room: { day: [[0, [255, 255, 255], [0, 0, 0], 0], [24, [0, 0, 0], [255, 255, 255], 0]] } },
       broken: { room: 'x', type: { size: -4 } } };
     for (const [name, look] of Object.entries(looks)) {

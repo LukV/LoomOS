@@ -16,64 +16,57 @@ function note(text) {
 
 // ---- The room, and type that can be read on it
 
-const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
+const { mix3: mix, roomAt, colourAt, fillRows, contrast } = window.Room;
 const css = (c, a = 1) => `rgb(${c.map(Math.round).join(' ')} / ${a})`;
-const light = (c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
-const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 let look, fixedHour = null;
 
-function roomAt(hour) {
-  const { day } = look.room;
-  const i = day.findIndex((s) => s[0] > hour);
-  const b = day[i < 0 ? day.length - 1 : i], a = i > 0 ? day[i - 1] : [b[0] - 24, day[day.length - 1][1], day[day.length - 1][2]];
-  const f = Math.min(1, Math.max(0, (hour - a[0]) / (b[0] - a[0] || 1)));
-  return [mix(a[1], b[1], f), mix(a[2], b[2], f)];
-}
-// L12: no single colour reads on Clay at every hour. So the text is the one of the two that asks the smallest change of the
-// room, and the room is moved away from it until everything reads, with a little to spare for the quieter lines.
+// L12: no single colour reads on Clay at every hour. So it is the room she is in, and behind the text lies as thin a shade of the other
+// text colour as makes everything read, with a little to spare for the quieter lines. The same is done behind her words (V1).
 // Growing lighter counts double, because the room must not look like noon again in the evening (L1).
-const ENOUGH = 5.6;
-// Deeper or lighter by a power and not by adding black or white, so that terracotta stays terracotta. The rest is for white and black.
-const deeper = (c, m) => c.map((v) => 255 * (v / 255) ** (1 + 1.4 * m) * (1 - m ** 3));
-const lighter = (c, m) => c.map((v) => 255 * (v / 255) ** (1 - m));
-function readable([top, bottom]) {
-  const { onDark, onLight } = look.type;
+const ENOUGH = 5.3, EDGE = 260;     // pixels in which the shade fades, beside the text
+function readable(room, [left, right]) {
+  const { onDark, onLight } = look.type, places = [0, 0.25, 0.5, 0.75, 1], W = innerWidth, H = innerHeight;
+  const behind = places.flatMap((x) => places.map((y) => colourAt(room, left + x * (right - left), y * H, W, H)));
   let best;
-  for (const [text, move] of [[onLight, lighter], [onDark, deeper]]) {
-    let m = 0;
-    while (m < 1 && Math.min(...[0, 0.5, 1].map((f) => contrast(text, mix(move(top, m), move(bottom, m), f)))) < ENOUGH) m = Math.min(1, m + 0.01);
-    const cost = text === onLight ? 2 * m : m;
-    if (!best || cost < best.cost) best = { cost, text, top: move(top, m), bottom: move(bottom, m) };
+  for (const [text, shade] of [[onDark, onLight], [onLight, onDark]]) {
+    let strength = 0;
+    while (strength < 1 && Math.min(...behind.map((c) => contrast(text, mix(c, shade, strength)))) < ENOUGH) strength = Math.min(1, strength + 0.02);
+    const cost = shade === onDark ? 2 * strength : strength;
+    if (!best || cost < best.cost) best = { cost, text, shade, strength, middle: mix(behind[12], shade, strength) };
   }
   return best;
 }
 function draw() {
   if (!look) return;
   const now = new Date(), hour = fixedHour ?? now.getHours() + now.getMinutes() / 60;
-  const { text, top, bottom } = readable(roomAt(hour));
-  const middle = mix(top, bottom, 0.5), s = document.documentElement.style;
+  const s = document.documentElement.style;
+  s.setProperty('--face', look.type.family);
+  s.setProperty('--weight', look.type.weight);
+  s.setProperty('--size', `${Math.max(16, look.type.size * 0.82)}px`);     // first, because it decides how wide the column is
+  const room = roomAt(look.room.day, hour), column = [$('know').offsetLeft - 24, $('know').offsetLeft + $('know').offsetWidth + 24];
+  const { text, shade, strength, middle } = readable(room, column);
   s.setProperty('--text', css(text));
-  s.setProperty('--quiet', css(mix(text, middle, 0.08)));
+  s.setProperty('--quiet', css(mix(text, middle, 0.06)));
   s.setProperty('--thin', css(text, 0.3));
   s.setProperty('--touch', css(text, 0.12));
   s.setProperty('--back', css(middle));
-  s.setProperty('--face', look.type.family);
-  s.setProperty('--weight', look.type.weight);
-  s.setProperty('--size', `${Math.max(16, look.type.size * 0.82)}px`);
 
   const cv = $('room'), d = devicePixelRatio || 1, W = cv.width = Math.round(innerWidth * d), H = cv.height = Math.round(innerHeight * d);
   if (!W || !H) return;
   const g = cv.getContext('2d'), image = g.createImageData(W, H), px = image.data;
-  const foot = 96 * d, cx = W * 0.3, cy = -H * 0.1, reach = Math.hypot(W, H) * 1.1;   // the same light as the room itself
-  for (let y = 0, i = 0; y < H; y++) {
-    const u = Math.min(1, Math.max(0, (H - y) / foot)), alpha = 255 * u * u * (3 - 2 * u);
-    for (let x = 0; x < W; x++, i += 4) {
-      const f = Math.min(1, Math.hypot(x - cx, y - cy) / reach), grain = Math.random();   // L3: a grain finer than one step hides the bands
-      px[i] = top[0] + (bottom[0] - top[0]) * f + grain - 0.5;
-      px[i + 1] = top[1] + (bottom[1] - top[1]) * f + grain - 0.5;
-      px[i + 2] = top[2] + (bottom[2] - top[2]) * f + grain - 0.5;
-      px[i + 3] = alpha;
-    }
+  fillRows(px, W, H, 0, H, room);
+  const share = Float32Array.from({ length: W }, (_, x) => {
+    const out = Math.max(0, column[0] - x / d, x / d - column[1]) / EDGE, u = Math.max(0, 1 - out);
+    return strength * u * u * (3 - 2 * u);
+  });
+  if (strength) for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+    const f = share[x];
+    if (f) for (let k = 0; k < 3; k++) px[i + k] = Math.floor(px[i + k] + (shade[k] - px[i + k]) * f + Math.random());   // a grain, so that no bands show (L3)
+  }
+  const foot = Math.min(H, Math.ceil(96 * d));               // there her own light and room come through
+  for (let y = H - foot; y < H; y++) {
+    const u = (H - y) / foot, alpha = 255 * u * u * (3 - 2 * u);
+    for (let x = 0, i = y * W * 4 + 3; x < W; x++, i += 4) px[i] = alpha;
   }
   g.putImageData(image, 0, 0);
 }
@@ -203,5 +196,6 @@ addEventListener('keydown', (e) => {
   if (asking) { const { id } = asking; asking = null; rows(); focus(id); } else ask('close');
 });
 addEventListener('resize', draw);
+$('room').addEventListener('contextrestored', draw);         // the graphics process ended and took the picture along
 setInterval(draw, 5 * 60_000);
 load().catch((e) => note(e.message)).finally(() => { $('page').focus(); document.body.dataset.ready = 'yes'; });

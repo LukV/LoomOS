@@ -73,6 +73,7 @@ class Core {
   hasVoice() { return this.voiceLive(); }
 
   async status() {
+    const system = await this.system.status();
     return {
       version: VERSION,
       world: this.refusal ? this.refusal.code : this.world.world.state,
@@ -85,7 +86,8 @@ class Core {
       making: this.job ? { app: this.job.app, change: this.job.change } : null,
       open: this.openNow(),
       sent: this.sent,
-      system: await this.system.status(),
+      // The system often cannot tell whether a cable leads anywhere. That the AI service answered can.
+      system: { ...system, internet: system.internet ?? this.ai.reached ?? null },
     };
   }
 

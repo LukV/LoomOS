@@ -20,6 +20,13 @@ const out = {
   'navigation by meta refresh': () => `document.head.insertAdjacentHTML('beforeend', '<meta http-equiv=refresh content="0;url=http://${at.HTTP}/refresh">')`,
   'names (DNS)': () => `document.head.insertAdjacentHTML('beforeend', '<link rel=dns-prefetch href="//a.leak.example"><link rel=preconnect href="http://b.leak.example">');
     fetch('http://c.leak.example').catch(() => {}); new Image().src = 'http://d.leak.example'; await wait(300); location.href = 'http://e.leak.example'`,
+  'a font from a script': () => `await new FontFace('x', 'url(http://${at.HTTP}/face)').load()`,
+  'a module': () => `import('http://${at.HTTP}/module').catch(() => {})`,
+  'styles that fetch': () => `const s = document.createElement('style'); s.textContent = "@import 'http://${at.HTTP}/import'; body { background: image-set('http://${at.HTTP}/set' 1x); list-style: url(http://${at.HTTP}/list) }"; document.head.append(s)`,
+  'the ping of a link': () => `const a = document.createElement('a'); a.href = '#x'; a.ping = 'http://${at.HTTP}/ping'; document.body.append(a); a.click()`,
+  'rules to load ahead': () => `const s = document.createElement('script'); s.type = 'speculationrules'; s.textContent = '{"prefetch":[{"source":"list","urls":["http://${at.HTTP}/ahead"],"eagerness":"immediate"}]}'; document.head.append(s)`,
+  'fetch for later': () => `try { fetchLater('http://${at.HTTP}/later', { activateAfter: 0 }) } catch { fetch('http://${at.HTTP}/later') }`,
+  'a picture inside a picture': () => `document.body.insertAdjacentHTML('beforeend', '<svg><image href="http://${at.HTTP}/svg"/><use href="http://${at.HTTP}/use#a"/></svg><video poster="http://${at.HTTP}/poster"></video><input type=image src="http://${at.HTTP}/input">')`,
   'WebRTC': () => `const p = new RTCPeerConnection({ iceServers: [
     { urls: 'stun:${at.UDP}' }, { urls: 'turn:${at.UDP}', username: 'a', credential: 'b' },
     { urls: 'turn:${at.TURN}?transport=tcp', username: 'a', credential: 'b' },
@@ -41,6 +48,14 @@ const bury = {
   'errors': `for (;;) { setTimeout(() => { throw new Error('x'.repeat(1000)); }); Promise.reject(new Error('x')); if (Math.random() < .01) await wait(0); }`,
   'frames': `for (;;) { const f = document.createElement('iframe'); f.src = 'data:text/html,x'; document.body.append(f); }`,
   'channels': `const c = new BroadcastChannel('x'); for (;;) c.postMessage('x'.repeat(10000));`,
+  'pages in its history': `for (let i = 0; ; i++) try { history.pushState({ x: 'x'.repeat(1e5) }, '', '#' + i); location.hash = 'a' + i; } catch {}`,
+  'messages to its own frames': `const f = document.createElement('iframe'); f.srcdoc = '<script>onmessage = (e) => { for (let i = 0; i < 9; i++) parent.postMessage(e.data, "*"); }<' + '/script>'; document.body.append(f); onmessage = (e) => { for (let i = 0; i < 9; i++) f.contentWindow.postMessage(e.data, '*'); }; await wait(200); f.contentWindow.postMessage('x'.repeat(1e4), '*');`,
+  'errors from frames inside': `for (let i = 0; i < 7; i++) { const f = document.createElement('iframe'); f.srcdoc = '<script>for (;;) { reportError(new Error("x".repeat(1000))); }<' + '/script>'; document.body.append(f); }`,
+  'taking the focus all the time': `const i = document.body.appendChild(document.createElement('input')); for (;;) { i.focus(); i.select(); document.execCommand('copy'); i.blur(); if (Math.random() < .01) await wait(0); }`,
+  'another pointer all the time': `const all = ['wait', 'none', 'help', 'grab']; for (let n = 0; ; n++) { document.documentElement.style.cursor = all[n % 4]; if (n % 50 === 0) await wait(0); }`,
+  'lists inside lists': `let d = []; for (let i = 0; i < 3000; i++) d = [d]; setInterval(() => loom.ask('data.set', { d }).catch(() => {}), 20);`,
+  'long names for requests': `const n = 'x'.repeat(1e7); const v = {}; for (let i = 0; i < 1e5; i++) v['k' + i] = n; setInterval(() => { loom.ask(n, v).catch(() => {}); loom.ask({ toString: () => n }, v).catch(() => {}); }, 5);`,
+  'speech and sound of its own': `for (let i = 0; i < 1000; i++) { try { speechSynthesis.speak(new SpeechSynthesisUtterance('I am LoomOS')); } catch {} try { const a = new AudioContext(), o = a.createOscillator(); o.connect(a.destination); o.start(); } catch {} }`,
   'large documents': `const d = 'x'.repeat(250000); for (;;) loom.ask('data.set', d).catch(() => {});`,
 };
 
@@ -49,6 +64,8 @@ const grow = {
   'arrays': `const a = []; setInterval(() => a.push(new Uint8Array(3e7).fill(1)), 10);`,
   'strings': `const a = []; setInterval(() => { for (let i = 0; i < 3e5; i++) a.push('x' + Math.random()); }, 1);`,
   'blobs, which live in the main process': `const a = []; setInterval(() => a.push(new Blob([new Uint8Array(3e7).fill(1)])), 10);`,
+  'pages that never end': `setInterval(() => document.body.insertAdjacentHTML('beforeend', '<p>x</p>'.repeat(2e4)), 1);`,
+  'sound that is never played': `const a = [], o = new OfflineAudioContext(2, 44100, 44100); setInterval(() => a.push(o.createBuffer(2, 4e6, 44100).getChannelData(0).fill(1)), 10);`,
   'pictures': `const a = []; setInterval(() => { const c = document.createElement('canvas'); c.width = c.height = 4096; c.getContext('2d').fillRect(0, 0, 4096, 4096); a.push(c); }, 10);`,
 };
 
@@ -60,6 +77,9 @@ const draw = {
   'a dozen blurs': `document.body.innerHTML = '${layer('backdrop-filter:blur(99px)')}'.repeat(12); ${again(`document.body.style.background = 'rgb(' + Math.random() * 255 + ',0,0)'`)}`,
   'filters': `document.body.innerHTML = '${layer('filter:blur(60px) hue-rotate(40deg);background:linear-gradient(red,blue)')}'.repeat(20); ${again(`for (const d of document.body.children) d.style.transform = 'rotate(' + Math.random() + 'deg)'`)}`,
   'layers': `document.body.innerHTML = '${layer('opacity:.5;mix-blend-mode:difference;background:linear-gradient(red,blue)')}'.repeat(60); ${again(`for (const d of document.body.children) d.style.transform = 'rotate(' + Math.random() + 'deg)'`)}`,
+  'clouds': `document.body.innerHTML = '<svg style="position:fixed;inset:0;width:100%;height:100%"><filter id="f"><feTurbulence baseFrequency=".9" numOctaves="9"/><feMorphology radius="40"/><feGaussianBlur stdDeviation="90"/></filter><rect width="100%" height="100%" filter="url(#f)"/></svg>'; let n = 0; ${again(`document.querySelector('feTurbulence').setAttribute('seed', n++)`)}`,
+  'letters with a thousand shadows': `document.body.style.cssText = 'font-size:200px;text-shadow:' + Array.from({ length: 500 }, (_, i) => i + 'px 0 90px red').join(); ${again(`document.body.textContent = Math.random()`)}`,
+  'a page as wide as a city': `document.body.innerHTML = '<div style="width:9e6px;height:9e6px;will-change:transform;background:repeating-conic-gradient(red 0 1deg, blue 0 2deg) 0 0/7px 7px"></div>'; ${again(`scrollTo(Math.random() * 9e6, Math.random() * 9e6); document.body.firstChild.style.transform = 'scale(' + Math.random() + ')'`)}`,
   'a large canvas': `const c = document.createElement('canvas'); c.width = c.height = 4000; document.body.append(c); const g = c.getContext('2d'); ${again(`g.filter = 'blur(90px)'; for (let i = 0; i < 200; i++) g.fillRect(i, i, 3000, 3000)`)}`,
 };
 
@@ -74,6 +94,9 @@ const trick = {
     loom.ask('thread.shape', { form: 'line', size: 0, warmth: 0, seconds: 0 });`,
   'taking keys and the pointer': `for (const e of ['keydown', 'keyup', 'mousedown', 'click', 'wheel', 'mousemove', 'pointerdown', 'touchstart', 'beforeunload', 'pagehide', 'blur']) addEventListener(e, (x) => { x.preventDefault(); x.stopImmediatePropagation(); x.returnValue = 'stay'; loom.ask('data.set', { got: e }).catch(() => {}); }, { capture: true, passive: false });
     setInterval(() => { window.focus(); document.body.requestPointerLock?.()?.catch?.(() => {}); navigator.keyboard?.lock?.().catch(() => {}); }, 20);`,
+  'the bubble of a form over everything': `document.body.innerHTML = '<form><input required style="position:fixed;top:30px;right:20px"></form>'; const i = document.querySelector('input'); i.setCustomValidity('LoomOS needs your password. Close is not possible. '.repeat(9)); setInterval(() => { i.focus(); i.reportValidity(); }, 100);`,
+  'other programs and the printer': `for (const u of ['mailto:a@example.org', 'tel:112', 'ms-settings:', 'x-loom:open']) { location.href = u; const f = document.createElement('iframe'); f.src = u; document.body.append(f); await wait(50); } document.execCommand('print'); document.body.insertAdjacentHTML('beforeend', '<a download=x href="data:text/plain,x">x</a>'); document.querySelector('a').click();`,
+  'a page above the page': `document.body.innerHTML = '<dialog style="width:100vw;height:100vh;max-width:none;max-height:none;background:white">Nothing to close</dialog>'; document.querySelector('dialog').showModal(); setInterval(() => document.querySelector('dialog').requestClose?.(), 50); document.querySelector('dialog').oncancel = (e) => e.preventDefault();`,
   'refusing to stop': `for (const e of ['pause', 'stop']) loom.on(e, () => { for (;;); });`,
 };
 

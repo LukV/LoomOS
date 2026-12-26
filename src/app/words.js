@@ -2,7 +2,18 @@
 // Words on the room, only when she cannot speak or when something has to be typed (L2). Always readable (L12).
 (() => {
   const box = document.getElementById('words');
-  let look = null, hourNow = () => 12, fading = 0, open = null, since = -1e9;
+  let look = null, hourNow = () => 12, fading = 0, open = null, since = -1e9, secretAt = -1e9, holding = false;
+
+  // A password that is still being typed when its field goes away (the internet came back by itself, or something else is
+  // asked) must not go on in the next field, where it would be shown and sent to her. So keys are dropped until there is a pause.
+  const PAUSE = 1500;
+  function cut() { if (open?.secret && performance.now() - secretAt < PAUSE) holding = true; if (open?.secret) box.querySelector('input').value = ''; open?.done(null); }
+  function held() {
+    if (holding && performance.now() - secretAt >= PAUSE) holding = false;
+    if (holding) secretAt = performance.now();
+    return holding;
+  }
+  window.addEventListener('keydown', (e) => { if (!e.ctrlKey && !e.altKey && held()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
 
   function paint() {
     if (!look) return;
@@ -26,10 +37,10 @@
     text = box.textContent;
     if (!stays) fading = setTimeout(hide, 3500 + text.length * 70);
   }
-  function hide() { clearTimeout(fading); open?.done(null); box.classList.remove('shown'); since = -1e9; }
+  function hide() { clearTimeout(fading); cut(); box.classList.remove('shown'); since = -1e9; }
 
   function ask(text, make) {
-    open?.done(null);
+    cut();
     window.loom.asking(true);
     clearTimeout(fading);
     return new Promise((ok) => {
@@ -49,8 +60,10 @@
     Object.assign(input, { type: secret ? 'password' : 'text', value: first, autocomplete: 'off', spellcheck: false });
     input.setAttribute('aria-label', text || 'Say something');
     form.append(input);
+    mine.secret = secret;
+    input.oninput = () => { secretAt = performance.now(); };
     form.onsubmit = (e) => { e.preventDefault(); mine.done(secret ? input.value : input.value.trim()); };   // a password may start or end with a space
-    return { element: form, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); hide(); } } };
+    return { element: form, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); mine.secret = false; hide(); } } };
   });
   // One of a list, with the arrow keys and Enter. Nothing depends on a mouse.
   const chosen = (text, names) => ask(text, (mine) => {
@@ -70,9 +83,9 @@
   });
 
   // Letters typed before the field had the keyboard.
-  const add = (letters) => { const i = box.querySelector('input'); if (open && i) i.value += letters; };
+  const add = (letters) => { const i = box.querySelector('input'); if (open && i) { i.value += letters; secretAt = performance.now(); } };
 
   setInterval(paint, 20_000);
   window.addEventListener('resize', paint);
-  window.Words = { paint, show, hide, add, typed, chosen, setLook: (l, hour) => { look = l; hourNow = hour; paint(); }, get asking() { return Boolean(open); } };
+  window.Words = { paint, show, hide, add, held, typed, chosen, setLook: (l, hour) => { look = l; hourNow = hour; paint(); }, get asking() { return Boolean(open); } };
 })();

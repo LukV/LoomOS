@@ -45,7 +45,7 @@ const amber = paint('255;205;130'), cool = paint('150;225;215'), grey = paint('1
 const ROOM = '#1d1210';
 
 const lines = [];   // read in order, one at a time
-let rl, core, wakeUp = () => {}, listed = [], nearby = [], hushed = false, ending = false, thinking = false, making = false, askedFor = null;
+let rl, core, wakeUp = () => {}, listed = [], nearby = [], hushed = false, ending = false, thinking = false, making = false, askedFor = null, lastSent = '';
 
 // Control characters could move the cursor or change the window, and these texts come from elsewhere.
 const safe = (s) => String(s).replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f]/g, '');
@@ -211,7 +211,8 @@ const EVENTS = {
   turn: (m) => { if (m.via === 'voice') { if (m.who === 'you') print(`${cool(`  ${safe(m.text)}`)}\n`); else her(m.text); } },
   trouble: (m) => { if (m.text) her(m.text); if (/key/.test(m.code)) note('Type key to give one.'); },
   back: () => note('The connection is back.'),
-  sent: (m) => note(`[sent to ${m.to}: ${m.what}, ${size(m.bytes)}]`),
+  // While there is no connection this is asked every few seconds. Once is enough to know.
+  sent: (m) => { const same = !m.bytes && m.what === lastSent; lastSent = m.what; if (!same) note(`[sent to ${m.to}: ${m.what}, ${m.bytes ? size(m.bytes) : 'nothing else'}]`); },
   names: (m) => note(`[kept: ${[m.names.you.name && `you are ${m.names.you.name}${m.names.you.spelling === 'guess' ? ' (the spelling is a guess, correct it with: name <you>)' : ''}`, m.names.her.name && `she is ${m.names.her.name}`].filter(Boolean).join(', ')}]`),
   making: (m) => { making = true; note(m.change ? '[making a new version]' : '[making]'); },
   made: (m) => {
