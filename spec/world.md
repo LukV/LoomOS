@@ -5,6 +5,11 @@ LoomOS can be replaced. Her world cannot. It is one folder with everything that 
     world/
       world.json            what this folder is
       names.json            your name and hers
+      voice.json            how she sounds
+      look/
+        look.json           which look is in use, and the words that led to each
+        versions/
+          1.json            colours, light, movement, type, icons
       apps/
         breathing/
           app.json          what it is, why it exists, its versions
@@ -37,6 +42,34 @@ LoomOS can be replaced. Her world cannot. It is one folder with everything that 
         { "n": 2, "made": "2026-12-25T09:26:00Z", "asked": "It's too fast.", "checked": "passed" }
       ]
     }
+
+`voice.json`. The `id` is the voice as the AI service knows it. The description is what she can be made from again.
+
+    { "description": "A woman in her early thirties with a warm...", "model": "gpt-live-1.2", "id": null }
+
+`look/look.json`
+
+    {
+      "current": 1,
+      "versions": [ { "n": 1, "made": "2026-12-25T09:12:00Z", "asked": null } ]
+    }
+
+## Her look and voice are yours
+
+Decided: the whole experience is personal, changes when you ask, and moves with you. How that works below is proposed.
+
+- **W18** Look and voice are read from the world, never fixed in the code. Clay, and the voice she has now, are how she arrives.
+- **W19** You can say "make it more tech" or "give me rainbow colours". She makes a new version of the look and keeps your words
+  with it. Like an app (A13, A14), a version is never edited, and putting it back returns exactly the earlier one.
+- **W20** A look holds values, not code: the room through the day, your light and hers, the lines and how they move, type and icons.
+  LoomOS draws it. Code there would run outside the wall around her apps. What values cannot express, she says she cannot do.
+- **W21** A value that is missing or out of range is replaced by the one from Clay. A look can never stop her from starting.
+- **W22** The voice `id` may stop working after a move to another account. Then she is made again from the description. She may
+  sound different, and she says so. OpenAI's guide does not say whether a described voice works outside the project that made it, so
+  this has to be tried. No real `id` goes into the public code.
+
+**In the first release candidate:** W18, W20 to W22, and packing and unpacking both. A voice you already have can be set in the terminal by
+its `id`. Changing the look by asking (W19) comes right after.
 
 ## What is kept
 

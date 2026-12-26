@@ -63,6 +63,10 @@ K6, K23 and K25 need a computer with an ordinary connection. If there is none, t
   difference. In the reference, `seek(moment, seconds, hour, 'light')` jumps to a moment.
 - **K27** A recording of the curl, there and back, shows no jump between frames. It runs while an app is being made and checked.
 
+- **K29** Look and voice come from the world. Another set of colours in the look file changes the room, the light, the icons and an
+  open app without any change to the code. Twenty damaged or absurd looks, such as white on white or a missing file: she always
+  starts, and L12 to L14 hold. After pack and unpack, look and voice are identical.
+
 ## Machine
 
 - **K16** The candidate is one tar file. As a normal user you unpack it, run its install script with sudo, log out, and log in as

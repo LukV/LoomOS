@@ -1,10 +1,18 @@
 # How she looks
 
-She has no face and no creature. She is a thread of thin lines of light in a warm room. The look is chosen, so build it
-as it is and do not design another.
+She has no face and no creature. She is a thread of thin lines of light in a warm room. This is how she
+arrives. Later you can ask for another look, and it is kept in your world ([world.md](world.md), W18 to W22). The look she
+arrives with is chosen, so build it as it is and do not design another.
 
 [look-reference.html](look-reference.html) is the moving reference. It shows four rooms. Only **Clay** with the lines set
-to **Light** counts. The other rooms, the veil and the dark ink were turned down and do not go into LoomOS.
+to **Light** counts. The other rooms, the veil and the dark ink were turned down for the look she arrives with.
+
+## What every look must keep
+
+- **L12** No look hides the close icon or another way out, or makes words hard to read: at least 4.5 to 1 contrast for text.
+- **L13** Your light and hers always differ in colour and in where the movement starts.
+- **L14** Reduced motion (L10) wins over any look.
+- **L15** Apps take their colours and type from the look, so they change with it. A document from outside keeps its own page (A32).
 
 ## The room
 
