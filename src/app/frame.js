@@ -209,6 +209,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
       devTools: false, spellcheck: false, disableDialogs: true,
       webgl: false,                // an endless shader would stop the graphics process she draws with
       backgroundThrottling: false, // its timing must not depend on what is in front
+      focusOnNavigation: false,    // a key pressed while it loads is meant for her or for the way out
     },
   });
   view.setBackgroundColor('#00000000'); // A20
