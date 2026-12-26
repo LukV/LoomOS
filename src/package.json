@@ -8,6 +8,8 @@
     "start": "electron . --windowed",
     "kiosk": "electron .",
     "test": "node --test test/*.test.js",
+    "test:look": "electron test/screen/look.js --no-sandbox /tmp/loomos-look",
+    "test:voice": "electron test/screen/voice.js --windowed --no-sandbox",
     "visitors": "node test/visitors/meet.js",
     "core": "node core/serve.js",
     "loom": "node terminal/loom.js"

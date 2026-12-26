@@ -57,11 +57,11 @@ async function main() {
     await until(async () => (await words()).includes(C.STORED['no-key']), 'the question for the key');
     await until(() => js(scene, `document.querySelector('#words input')?.type === 'password'`), 'a hidden field');
     assert.deepEqual(turns(), []);
-    await wait(3500); await picture('no-key');
+    await wait(5000); await picture('no-key');
   });
   await check('a key typed there: her voice is made once, then her first line, said by the voice and not before the line is open (C25)', async () => {
-    ai.down = null;
     await js(scene, `{ const i = document.querySelector('#words input'); i.value = 'sk-test-1234567890'; i.form.requestSubmit(); }`);
+    ai.down = null;   // after it: the core tries again by itself too, and would take the field away
     await until(() => seen.find((m) => m.type === 'turn' && m.text === C.OPENING), 'her first line');
     assert.equal(ai.made.length, 1);
     assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'world/voice.json'))).id, 'voice_made_1');
@@ -199,7 +199,7 @@ async function main() {
     scene.webContents.reload();
     await until(async () => (await words().catch(() => '')).includes("can't hear you"), 'the message', 15_000);
     await until(async () => (await words()).includes('Hello, Noor.'), 'the greeting', 15_000);
-    await wait(700); await picture('no-microphone');
+    await wait(4500); await picture("no-microphone");
   });
   await check('a session that never starts: her first line comes in text after all', async () => {
     await running.core.leave(); never = true;

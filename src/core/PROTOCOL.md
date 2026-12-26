@@ -49,13 +49,17 @@ From the AI service: `no-key`, `bad-key`, `unreachable`, `busy`, `refused`.
 The key never leaves the core, so the core opens the session and the client brings the WebRTC offer.
 
 1. `hello` with `can: ["voice"]`, then `voice.start { sdp }` gives `{ sdp, speaksFirst }`. The session is made with who she is, the conversation so far, the voice
-   from the world and client delegation. If `speaksFirst`, the session itself says her first line. Without a word of it in 15 seconds the core says it in text.
+   from the world and client delegation. Without a voice `id` in the world her voice is made from its description first, which takes a moment, and the `id` is kept (W22).
+   An `id` that the service does not know is replaced once in the same way. If `speaksFirst`, the session itself says her first line. Without a word of it in 15 seconds the core says it in text.
 2. Report what was said, whole sentences at a time: `voice.heard { text }` for the person, `voice.said { text, opening, cut }` for her.
    `opening: true` only for her first line, sent when it was heard to the end. `cut: true` with the part that was heard.
 3. Send `stir` as soon as the microphone hears someone, before there are words.
 4. On `session.delegation.created`, first report what was heard, then ask `voice.act`. The core calls the tools and gives `{ say, danger }`. Give `say` to the session as commentary for
    that delegation, or a thinking note when it is empty.
-5. `voice.stop`, or closing the socket, ends it. The conversation goes on in text.
+   Answer the delegation at once with an empty thinking note: that stops the spoken "one moment" while the core works.
+5. When the voice is lost, send `voice.stop` and try `voice.start` again. If the service cannot be reached, that gives `trouble` with her stored line, once. Start again at `back`.
+   With a `voice` client there, the core leaves a first line that is still due to it for 15 seconds after `back`.
+6. `voice.stop`, or closing the socket, ends it. The conversation goes on in text.
 
 | Request | With | Gives |
 |---|---|---|
@@ -74,7 +78,7 @@ The key never leaves the core, so the core opens the session and the client brin
 | `voice.changed` | `set` | The voice in the world changed. Use it from the next session |
 
 While the voice is on, `say` events of kind `silence` must be spoken by the voice, followed by `spoken`. Do not report them with `voice.said`: they are turns already.
-Kind `reply` answers something typed, and stays silent. Kind `stored`, and the `text` of `trouble`, are said from sound kept on the computer.
+Kind `reply` answers something typed, and stays silent. Kind `stored`, and the `text` of `trouble`, are shown as words by the light: a voice made from a description cannot be recorded through OpenAI's text to speech.
 
 ## Apps on the screen
 
@@ -144,7 +148,7 @@ Event: `world { state }`. After it, start again with `begin`.
 
 | Part | Fills | Keeps |
 |---|---|---|
-| Voice and light | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
+| Voice and light (`src/app`) | A client with `voice`, and the light by `look`, `say`, `turn` and `app.opened`. Its words are in `character.js`: `LIVE`, `HANDS` | `voice.*`, `stir`, `spoken` |
 | Pack, unpack, the always-there app | `pack.js` (`pack`, `unpack`). The app draws `know`, `look`, `voice`, `status` | What `core.js` decides about when it is allowed |
 | App frame and icons | A client with `apps` | `app.*`, `data.*`, `icons` |
 | Maker and checker | `maker.js` (`make`). For the second check: listen to `app.opened`, use `app.page`. A repair goes in with `core.apps.change(id, made, { repair })` during a pause, and has no message yet because it runs inside the core | What `make` is given and gives back |

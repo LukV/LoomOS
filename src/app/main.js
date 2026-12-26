@@ -106,7 +106,9 @@ const text = {
   },
 };
 ipcMain.on('type', (event, line) => { if (ours(event) && event.sender === text.view?.webContents) text.run?.stdin.write(`${String(line).replace(/[\r\n]+/g, ' ')}\n`); });
-core.on('app.opened', () => text.hide());        // what was asked for in text should be seen
+// What was asked for in text should be seen.
+core.on('app.opened', () => text.hide());
+core.on('icons', ({ show }) => { if (show) text.hide(); });
 
 // ---- Keys, wherever the focus is
 
