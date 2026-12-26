@@ -40,6 +40,10 @@ Run it again to update. `sudo ./src/uninstall.sh --with-user` removes everything
 
 Log, when something is wrong: `/home/loom/.local/state/loomos/session.log`
 
+## What it is being built to
+
+The rules for the first release candidate are in [spec/](spec/README.md). Most of what they describe is not built yet.
+
 ## Decisions
 
 - **Only the opening line is fixed.** Everything after it should follow from the user.

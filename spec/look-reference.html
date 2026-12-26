@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Thin lines, four rooms</title>
+<meta name="claude:search" content="A moving sketch for LoomOS, a voice-first computer: the same thread of thin lines in four colour schemes called Coral, Clay, Linen and Ember. Switch the lines between light, light with a soft veil, and the earlier dark ink, play the whole scene or hold one moment, change the time of day, and open any room full screen. An animated side-by-side design comparison.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#1d1210;color:#fbe9e0;font:16px/1.45 Jost,Futura,"Trebuchet MS",sans-serif;display:flex;flex-direction:column}
+main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,1fr);gap:2px;min-height:480px}
+.room{position:relative;border:0;padding:0;margin:0;background:#000;display:block;width:100%;height:100%;cursor:pointer;overflow:hidden;font:inherit}
+.room canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.room span{position:absolute;left:16px;bottom:12px;font-size:15px;padding:2px 10px;border-radius:20px;background:#0009;color:#fff}
+.room:fullscreen span{display:none}
+:focus-visible{outline:3px solid #ff9c7d;outline-offset:-3px}
+footer{padding:14px max(16px,3vw) 18px;display:grid;gap:12px}
+h1{font-size:22px;font-weight:500;margin:0;line-height:1.2}
+#say{margin:0;min-height:1.45em}
+.set{display:flex;flex-wrap:wrap;gap:8px}
+.set button{font:inherit;min-height:44px;padding:0 16px;border-radius:22px;border:1px solid #8a5b4d;background:none;color:inherit;cursor:pointer}
+.set button[aria-pressed=true]{background:#ff8b6b;border-color:#ff8b6b;color:#1d1210}
+label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+input{flex:1 1 200px;accent-color:#ff8b6b;height:44px;margin:0}
+#clock{min-width:3.2em;font-variant-numeric:tabular-nums}
+@media(max-width:560px){main{min-height:440px}.room span{left:8px;bottom:8px}}
+</style></head><body>
+<main>
+<button class="room" id="coral" aria-label="Coral, open full screen"><canvas></canvas><span>Coral</span></button>
+<button class="room" id="clay" aria-label="Clay, open full screen"><canvas></canvas><span>Clay</span></button>
+<button class="room" id="linen" aria-label="Linen, open full screen"><canvas></canvas><span>Linen</span></button>
+<button class="room" id="ember" aria-label="Ember, open full screen"><canvas></canvas><span>Ember</span></button>
+</main>
+<footer>
+<h1>Thin lines, in which room?</h1>
+<p id="say" aria-live="polite"></p>
+<div class="set" id="kinds" role="group" aria-label="Lines"></div>
+<div class="set" id="steps" role="group" aria-label="Moment"></div>
+<label for="hour">Time of day <input id="hour" type="range" min="6" max="24" step="0.25" value="17"><output id="clock" for="hour">17:00</output></label>
+</footer>
+<script>{
+const $=i=>document.getElementById(i),clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),smooth=t=>{t=clamp(t);return t*t*(3-2*t)},mix=(a,b,f)=>a+(b-a)*f,mix3=(a,b,f)=>a.map((v,i)=>mix(v,b[i],f)),css=(c,a=1)=>`rgba(${c.map(Math.round)},${a})`;
+// Moments: name, caption, seconds in the full scene
+const M=[['wake','She wakes. Black is only the moment before.',6],['rest','Nobody speaks. She breathes.',4],['her','“Hello. I’m new here.” Her voice travels out from the middle.',5],['you','You answer. Your voice comes in from the edges.',5],['her','“I want to make you something.”',4],['app','The thread curls into a circle and breathes with you: her first app.',22],['rest','It uncurls, and she is the thread again.',6]];
+const B=[['scene','Whole scene'],['rest','At rest'],['you','You speak'],['her','She speaks'],['app','First app']];
+const CAP={rest:M[1][1],you:M[3][1],her:'She speaks. Her voice travels out from the middle.',app:M[5][1]};
+// The warm room through the day: hour, top, bottom, how dark
+const NIGHT=[[22.5,[52,18,18],[24,9,12],1],[24,[30,11,12],[12,5,8],1]];
+// Each scheme: the room through the day, and her lines as light in it
+const GOLD={rest:[[255,250,238],[255,232,206],[255,214,190]],you:[[214,255,248],[176,244,240],[226,250,255]],her:[[255,252,226],[255,234,170],[255,222,190]]};
+const ROOM={
+ coral:{day:[[6,[252,226,212],[246,190,170],0],[12,[250,205,184],[240,150,125],0],[17,[242,150,118],[222,92,70],.1],[20,[160,52,42],[92,24,28],.8],...NIGHT],light:GOLD},
+ clay:{day:[[6,[214,176,158],[186,132,114],0],[12,[204,156,136],[172,110,92],0],[17,[188,126,106],[146,82,68],.1],[20,[112,58,50],[70,32,32],.8],...NIGHT],light:GOLD},
+ linen:{day:[[6,[250,244,235],[241,228,213],0],[12,[249,241,229],[238,220,200],0],[17,[246,230,211],[232,200,174],0],[20,[150,96,78],[96,52,46],.85],...NIGHT],
+  light:{rest:[[206,122,96],[190,104,98],[222,150,104]],you:[[62,146,150],[72,128,164],[96,168,158]],her:[[222,104,66],[204,78,84],[232,148,62]]}},
+ ember:{day:[[6,[98,52,42],[58,28,26],1],[12,[92,46,37],[52,24,23],1],[17,[82,37,31],[42,18,19],1],[20,[64,25,23],[32,12,15],1],...NIGHT],light:GOLD}};
+const KINDS=[['light','Light'],['veil','Light with a veil'],['ink','Dark ink, as before']];let kind='light';
+const GLOW={rest:[[255,176,112],[255,120,150],[150,120,255]],you:[[60,235,200],[50,170,255],[120,110,255]],her:[[255,205,90],[255,105,85],[255,70,165]]};
+const INK={rest:[[150,38,36],[120,24,52],[176,62,36]],you:[[0,84,96],[8,58,120],[0,104,100]],her:[[196,22,30],[150,8,52],[214,58,8]]};
+const EMBER={rest:[[255,190,130],[255,140,110],[255,120,130]],you:[[120,240,215],[110,205,255],[160,235,225]],her:[[255,220,140],[255,150,100],[255,110,110]]};
+const pick=(r,u)=>{const p=(.5-.5*Math.cos(u*6.283))*1.999,i=Math.floor(p);return mix3(r[i],r[i+1],p-i)};
+const N=30,P=130,ST=12;
+const S=Array.from({length:N},(_,j)=>{const r=n=>{const v=Math.sin((j+1)*n)*43758.5453;return v-Math.floor(v)};return{p:r(12.99)*6.283,k:1.1+r(78.23)*2.1,v:(.25+r(39.42)*.55)*(j%2?1:-1),s:.25+.75*r(93.99),h:r(27.17),w:.8+r(53.7)*1.1}});
+let mode='scene',t=0,modeT=0,hour=17,you=0,her=0,curl=0,wake=1,gather=0;
+const K=512,yb=new Float32Array(K),hb=new Float32Array(K);let head=0,carry=0;
+const past=(b,s)=>{let v=0;for(let i=0;i<5;i++)v+=b[(head-Math.min(K-1,Math.round((s+i*.09)*120))+K)%K];return v/5};
+const speech=x=>clamp((.55+.45*Math.sin(x*11))*(.6+.4*Math.sin(x*4.3+1))*(Math.sin(x*1.7)>-.75?1:.1)*1.25);
+function step(dt){
+  t+=dt;modeT+=dt;let now=mode,at=modeT,cap;
+  if(mode==='scene'){at=modeT%M.reduce((a,m)=>a+m[2],0);for(const m of M){if(at<m[2]){now=m[0];cap=m[1];break}at-=m[2]}}
+  cap??=CAP[mode];if($('say').textContent!==cap)$('say').textContent=cap;
+  const loop=mode!=='scene',a=loop?at%5:at;
+  wake=now==='wake'?smooth((at-1.5)/3.8):1;
+  const g=now==='her'&&a<1.2?smooth(a/1.2):0;gather+=(g-gather)*Math.min(1,dt*(g>gather?30:6));
+  const hy=now==='you'&&a>.4&&a<4.2?speech(a*1.1+2):0,hh=now==='her'&&a>1.2&&a<3.9?speech(a):0;
+  you+=(hy-you)*Math.min(1,dt*(hy>you?9:2.8));her+=(hh-her)*Math.min(1,dt*(hh>her?9:2.8));
+  curl=clamp(curl+dt*(now==='app'?.3:-.4));
+  carry+=dt*120;while(carry>=1){carry--;head=(head+1)%K;yb[head]=you;hb[head]=her}
+}
+// ---- Filled versions. Each fold is an area between two slow curves, laid down in thin layers so that it has no hard edge.
+const SOFT={veil:{n:5,layers:9,side:1,twist:0,wide:1.15,al:.34,rest:.05}};
+const F=Array.from({length:8},(_,j)=>{const r=n=>{const v=Math.sin((j+1)*n)*43758.5453;return v-Math.floor(v)};return{p:r(12.99)*6.283,p2:r(45.2)*6.283,k:.7+r(78.23)*1.1,k2:.8+r(31.7)*1.3,v:(.22+r(39.42)*.35)*(j%2?1:-1),h:r(27.17)}});
+function soft(g,cv,style,W,H,q){
+  // Each fold is painted as a plain shape at half size, coloured, then scaled up: that melts the edges and keeps the fades clean.
+  const fold=cv.fold??=document.createElement('canvas'),Z=.5,fw=Math.ceil(W*Z),fh=Math.ceil(H*Z);if(fold.width!==fw||fold.height!==fh){fold.width=fw;fold.height=fh}
+  const b=fold.getContext('2d');g.imageSmoothingQuality='high';
+  const o=SOFT[style],{m,vis,dark,X,Y,NX,NY,ya,ha,U,light}=q,set=k=>u=>mix3(pick(light[k],u),pick(EMBER[k],u),dark),cr=set('rest'),cy=set('you'),ch=set('her');
+  for(let j=0;j<o.n;j++){const f=F[j],A=[],B=[];
+    for(let i=0;i<=P;i++){const x=i/P,e=1-Math.pow(Math.abs(x*2-1),3)*.55*(1-m),open=U*e*(o.rest*(1-.3*m)*(1-.6*gather)+ya[i]*.17+ha[i]*.19);
+      const w1=(k,p,v)=>mix(Math.sin(p+x*k*6.283+t*v),Math.sin(p+x*Math.max(1,Math.round(k))*6.283+t*v),m);
+      const c=w1(f.k,f.p,f.v*1.3)*open*.55*(1-.35*m),w=w1(f.k2,f.p2,-f.v)*.5,half=open*o.wide*(o.twist?w*1.5:.3+.35*(w+.5));A.push(c-half);B.push(c+half)}
+    const G=b.createLinearGradient(0,0,W,0),reach=.05+.5*vis;
+    for(let n=0;n<=ST;n++){const u=n/ST,i=Math.round(u*P),y=clamp(ya[i]*1.8)*(1-m),h=clamp(ha[i]*1.8)*(1-m),r=(1-y)*(1-h),dr=f.h+u*.7+t*.03,a=cr(dr),d=cy(dr+.2),c=ch(dr),T=r+y+h;
+      const edge=mix(smooth((reach-Math.abs(u-.5))/(reach*.7)),1,m),al=edge*vis*(.62+.38*clamp(y+h+m*.5));
+      G.addColorStop(u,css([0,1,2].map(k=>(a[k]*r+d[k]*y+c[k]*h)/T),al.toFixed(3)))}
+    b.setTransform(1,0,0,1,0,0);b.globalCompositeOperation='source-over';b.clearRect(0,0,fw,fh);b.setTransform(Z,0,0,Z,0,0);b.globalAlpha=o.al/o.layers;b.fillStyle='#fff';
+    for(let l=1;l<=o.layers;l++){const z=l/o.layers;b.beginPath();
+      for(let i=0;i<=P;i++){const v=o.side?A[i]:mix((A[i]+B[i])/2,A[i],z);b.lineTo(X[i]+NX[i]*v,Y[i]+NY[i]*v)}
+      for(let i=P;i>=0;i--){const v=o.side?mix(A[i],B[i],z):mix((A[i]+B[i])/2,B[i],z);b.lineTo(X[i]+NX[i]*v,Y[i]+NY[i]*v)}
+      b.fill()}
+    b.globalCompositeOperation='source-in';b.globalAlpha=1;b.fillStyle=G;b.fillRect(0,0,W,H);g.drawImage(fold,0,0,fw,fh,0,0,fw/Z,fh/Z)}
+}
+function draw(cv,scheme){const warm=true,{day:DAY,light}=ROOM[scheme],lit=kind!=='ink';
+  const d=Math.min(devicePixelRatio||1,2),W=cv.clientWidth,H=cv.clientHeight;if(!W)return;
+  if(cv.width!==Math.round(W*d)||cv.height!==Math.round(H*d)){cv.width=Math.round(W*d);cv.height=Math.round(H*d)}
+  const g=cv.getContext('2d',{alpha:false});g.setTransform(d,0,0,d,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;
+  let dark=1;g.fillStyle='#000';g.fillRect(0,0,W,H);
+  if(warm){let i=0;while(i<DAY.length-2&&hour>DAY[i+1][0])i++;const a=DAY[i],b=DAY[i+1],f=clamp((hour-a[0])/(b[0]-a[0]));dark=mix(a[3],b[3],f);
+    const G=g.createRadialGradient(W*.3,-H*.1,0,W*.3,-H*.1,Math.hypot(W,H)*1.1);G.addColorStop(0,css(mix3(a[1],b[1],f)));G.addColorStop(1,css(mix3(a[2],b[2],f)));
+    g.globalAlpha=wake;g.fillStyle=G;g.fillRect(0,0,W,H);g.globalAlpha=1;dark=Math.max(dark,1-smooth(wake*1.4))}
+  const vis=warm?smooth(wake*1.3):wake;if(vis<=0)return;
+  // Her presence, behind the middle
+  const pr=clamp(her*.85+gather*.35);if(pr>.01){const r=W*(.24+.14*pr),G=g.createRadialGradient(0,0,0,0,0,r),c=warm?mix3([255,240,215],[255,130,80],dark):[255,120,80];
+    G.addColorStop(0,css(c,(warm?mix(.6,.28,dark):.22)*pr));G.addColorStop(1,css(c,0));g.save();g.translate(W/2,H/2);g.scale(1,.7);g.fillStyle=G;g.fillRect(-r,-r,2*r,2*r);g.restore()}
+  
+  const m=smooth(curl),inhale=(t%10)<4?smooth((t%10)/4):1-smooth(((t%10)-4)/6);
+  const R=Math.min(W,H)*(.2+.11*inhale),L=mix(W,2*Math.PI*R,smooth(m*1.15)),th=2*Math.PI*m,U=Math.min(H,W*.9);
+  const X=[],Y=[],NX=[],NY=[],O=[],ya=[],ha=[];
+  for(let i=0;i<=P;i++){const u=i/P-.5,x=u*2,q=Math.abs(x),s=Math.min(1,Math.sqrt(x*x+.012)),an=th*u;
+    const y=past(yb,(1-s)*1.5)*(.45+.55*s),h=past(hb,s*1.5)*Math.pow(1-s*.9,.7);ya.push(y);ha.push(h);
+    const tie=mix(1-Math.pow(q,5),1,m);
+    O.push(U*tie*(mix(.013,.03,m)*(1+.45*Math.sin(t*.8)*(1-q)*(1-m))*(1-.75*gather)+y*.13+h*.145));
+    const sway=(1-m)*U*tie*(.028*(y*Math.sin(5*s+3.3*t+x*.7)+h*Math.sin(4.5*s-3*t))+.006*(Math.sin(x*2.1+t*.42)*.6+Math.sin(x*3.7-t*.27+1.3)*.4));
+    X.push(W/2+(th>.001?Math.sin(an)/th*L:u*L));Y.push(H/2+sway+(th>.001?-(1-Math.cos(an))/th*L+L/(2*Math.PI)*m:0));NX.push(Math.sin(an));NY.push(Math.cos(an))}
+  const reach=.08+.44*vis;g.lineJoin='round';
+  if(kind==='veil')soft(g,cv,'veil',W,H,{m,vis,dark,X,Y,NX,NY,ya,ha,U,light});
+  const set=k=>u=>mix3(pick((lit?light:INK)[k],u),pick(EMBER[k],u),dark);const cr=set('rest'),cy=set('you'),ch=set('her');
+  for(const o of S){const G=g.createLinearGradient(0,0,W,0);
+    for(let n=0;n<=ST;n++){const u=n/ST,i=Math.round(u*P),y=clamp(ya[i]*1.8)*(1-m),h=clamp(ha[i]*1.8)*(1-m),r=(1-y)*(1-h),dr=o.h*.45+u*.8+t*.03,A=cr(dr),B_=cy(dr+.2),C=ch(dr),T=r+y+h;
+      const e=mix(smooth((reach-Math.abs(u-.5))/(reach*.75)),1,m),al=e*vis*clamp(mix(lit?(scheme==='linen'?.3:.34):.2,lit?.2:.13,dark)+.08*m+.58*y/1.8+.42*h/1.8+.1*gather*(1-Math.abs(u-.5)*2),0,.65);
+      G.addColorStop(u,css([0,1,2].map(k=>(A[k]*r+B_[k]*y+C[k]*h)/T),al.toFixed(3)))}
+    g.strokeStyle=G;g.lineWidth=o.w*(lit?.72:1.15);g.beginPath();
+    for(let i=0;i<=P;i++){const x=i/P,v=mix(Math.sin(o.p+x*o.k*6.283+t*o.v*1.1),Math.sin(o.p+x*Math.round(o.k)*6.283+t*o.v*1.1),m)*o.s*O[i];g.lineTo(X[i]+NX[i]*v,Y[i]+NY[i]*v)}
+    g.stroke()}
+  // Bloom only where the room is dark enough for light to glow
+  const bl=warm?dark*.55:.9;if(bl>.05){const c=cv.halo??=document.createElement('canvas'),w=Math.max(1,cv.width>>3),h=Math.max(1,cv.height>>3);if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+    const q=c.getContext('2d',{alpha:false});q.globalCompositeOperation='copy';q.filter='blur(5px)';q.drawImage(cv,0,0,w,h);g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation=warm?'screen':'lighter';g.globalAlpha=bl*(warm?.4:1);g.drawImage(c,0,0,cv.width,cv.height);g.globalAlpha=1}
+}
+const ROOMS=Object.keys(ROOM),cs=ROOMS.map(r=>$(r).firstElementChild),paint=()=>cs.forEach((c,i)=>draw(c,ROOMS[i]));
+let paused=false,last=0;
+const buttons=()=>{$('kinds').innerHTML=KINDS.map(([k,n])=>`<button id="k-${k}" aria-pressed="${k===kind}">${n}</button>`).join('');$('steps').innerHTML=B.map(([k,n])=>`<button id="b-${k}" aria-pressed="${k===mode}">${n}</button>`).join('')+`<button id="b-pause" aria-pressed="${paused}">${paused?'Play':'Pause'}</button>`};
+$('steps').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.id.slice(2);if(k==='pause')paused=!paused;else{mode=k;modeT=0;paused=false}buttons();$(b.id).focus()};
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b)return;kind=b.id.slice(2);buttons();$(b.id).focus();if(paused)paint()};
+$('hour').oninput=e=>{hour=+e.target.value;$('clock').textContent=String(Math.floor(hour)%24).padStart(2,'0')+':'+String(hour%1*60).padStart(2,'0');if(paused)paint()};
+for(const r of ROOMS)$(r).onclick=()=>{document.fullscreenElement?document.exitFullscreen():$(r).requestFullscreen?.()?.catch(()=>{})};
+window.seek=(k,s,h,l=kind)=>{kind=l;mode=k;paused=true;buttons();paused=true;mode=k;modeT=0;hour=h;t=0;curl=0;you=her=gather=0;for(let i=0;i<s*60;i++)step(1/60);paint()}; // jump to an exact moment
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){mode='rest';step(.02);paused=true}
+buttons();
+const ro=new ResizeObserver(()=>paused&&paint());ro.observe(cs[0]);
+const loop=n=>{const dt=clamp((n-last)/1000,0,.05);last=n;if(!paused){step(dt);paint()}requestAnimationFrame(loop)};
+requestAnimationFrame(n=>{last=n;paint();loop(n)});
+}</script></body></html>
