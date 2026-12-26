@@ -7,11 +7,13 @@ const { contrast } = require('../core/look.js');
 const mix = (a, b, f) => a.map((v, i) => v + (b[i] - v) * f);
 const rgb = (c, a = 1) => `rgb(${c.map(Math.round).join(' ')} / ${a})`;
 
-// The lightest and darkest the room is at this hour.
+// The lightest and darkest the room is at this hour. Midnight lasts until an hour and a half before the first colours of
+// the day, as in the room itself (room.js, V5).
 function room(look, hour) {
   const { day } = look.room;
-  const i = Math.max(0, day.findLastIndex((stop) => stop[0] <= hour));
-  const from = day[i], to = day[Math.min(i + 1, day.length - 1)];
+  const night = [day[0][0] - 1.5, ...day.at(-1).slice(1)];
+  const i = day.findLastIndex((stop) => stop[0] <= hour);
+  const from = day[i] || night, to = day[Math.min(i + 1, day.length - 1)];
   const f = to[0] > from[0] ? Math.min(1, Math.max(0, (hour - from[0]) / (to[0] - from[0]))) : 0;
   return [mix(from[1], to[1], f), mix(from[2], to[2], f)];
 }
@@ -23,7 +25,7 @@ function choose(look, hour) {
   const light = worst(onDark) + 0.8 >= worst(onLight); // light on Clay when it is nearly even: she is light
   const text = light ? onDark : onLight, other = light ? onLight : onDark;
   let strength = 0;
-  while (strength < 0.9 && worst(text, behind.map((c) => mix(c, other, strength))) < 5) strength += 0.05;
+  while (strength < 0.9 && worst(text, behind.map((c) => mix(c, other, strength))) < 5.6) strength += 0.05;
   return { text, other, strength, behind };
 }
 // Text shadows are soft at the edges, so several lie on top of each other to reach the strength between the letters.

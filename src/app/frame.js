@@ -13,6 +13,7 @@
 //   window the app is shown in it. Without one it runs unseen, which is how a copy can be tried
 //   onEnd(reason)      once, however the app ended; onDone() when the app asked `done`
 //   onProblem(text)    an error in the app. May quote the app, so it does not belong in a log (W3)
+//   watch  only for a check: ask(name, values, error) sees every request, goodbye: ms between `stop` and closing
 //   onKey(input)       a key pressed while the app had the focus. The app itself gets no keys or pointer (A19)
 const { WebContentsView, session, app } = require('electron');
 const { Worker } = require('node:worker_threads');
@@ -155,6 +156,7 @@ function lightWatch(window) {
   let since = 0, slow = 0, usable = false;
   const twoFrames = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))';
   const probe = () => {
+    if (window.isDestroyed()) return;
     since = performance.now();
     window.webContents.executeJavaScriptInIsolatedWorld(990, [{ code: twoFrames }]).then(() => {
       if (performance.now() - since < LIMITS.slowFrame) { slow = 0; usable = true; }
@@ -186,7 +188,7 @@ function lightWatch(window) {
 }
 const restarts = [];
 
-function openApp({ id, html, needs, style = '', store, light, sound, window, bounds, onEnd, onDone, onProblem, onKey }) {
+function openApp({ id, html, needs, style = '', store, light, sound, window, bounds, onEnd, onDone, onProblem, onKey, watch: seen = {} }) {
   if (typeof id !== 'string' || !id) throw new Error('An app needs an id.');
   if (typeof html !== 'string' || Buffer.byteLength(html) > LIMITS.page) throw new Error(`The page is larger than ${LIMITS.page / KB} KB.`);
   if (!Array.isArray(needs)) throw new Error('"needs" must be a list.');
@@ -268,10 +270,11 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
     if (state === 'closed' || event.senderFrame !== wc.mainFrame) return { error: 'The app is closed.' };
     if (tooMany()) { close('too many requests'); return { error: 'Too many requests.' }; }
     const request = Object.hasOwn(REQUESTS, name) ? REQUESTS[name] : null;
-    if (!request) return { error: `There is no request "${String(name).slice(0, 40)}".` };
-    if (request.need && !allowed.has(request.need)) return { error: `The app did not list the need "${request.need}".` };
-    try { return { value: await request.answer(it, values ?? {}) }; }
-    catch (error) { return { error: String(error && error.message) }; }
+    const told = (answer) => { safely(seen.ask, String(name).slice(0, 40), values, answer.error); return answer; };
+    if (!request) return told({ error: `There is no request "${String(name).slice(0, 40)}".` });
+    if (request.need && !allowed.has(request.need)) return told({ error: `The app did not list the need "${request.need}".` });
+    try { return told({ value: await request.answer(it, values ?? {}) }); }
+    catch (error) { return told({ error: String(error && error.message) }); }
   });
   wc.ipc.on('loom:problem', (_event, text) => problem(text));
 
@@ -347,7 +350,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
         state = 'stopped';
         if (keepLight) freeze(); else release();
         tell('stop');
-        goodbyeTimer = setTimeout(() => close('stopped'), LIMITS.goodbye);
+        goodbyeTimer = setTimeout(() => close('stopped'), seen.goodbye ?? LIMITS.goodbye);
       }
       return whenClosed;
     },

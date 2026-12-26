@@ -15,7 +15,7 @@ if what == "key":
             x11.XFlush(d)
             time.sleep(0.02)
 else:
-    xtst.XTestFakeMotionEvent(d, -1, int(rest[0]), int(rest[1]), 0)
+    xtst.XTestFakeMotionEvent(d, -1, round(float(rest[0])), round(float(rest[1])), 0)
     x11.XSync(d, 0)
     time.sleep(0.03)
     if what == "click":

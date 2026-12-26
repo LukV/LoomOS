@@ -68,8 +68,8 @@ async function control(body, ms) {
   win.webContents.setWindowOpenHandler(() => ({ action: 'allow', overrideBrowserWindowOptions: { show: false } }));
   await win.loadURL(`http://${at.HTTP}/control`).catch(() => {});
   await sleep(ms);
+  await win.webContents.session.closeAllConnections();
   for (const w of BrowserWindow.getAllWindows()) if (w !== it.shell) w.destroy();
-  await win.webContents?.session?.closeAllConnections?.();
 }
 
 // --- Apps --------------------------------------------------------------------------------------------------------

@@ -69,8 +69,11 @@ if (process.isMainFrame) {
       handlers[event].push(handler);
     },
   });
-  window.addEventListener('error', (e) => problem(e.message));
-  window.addEventListener('unhandledrejection', () => problem('A promise failed.'));
+  // Only the page's own world hears its errors. What it can do with this is tell errors that are not there.
+  contextBridge.executeInMainWorld({ args: [problem], func: (tell) => {
+    addEventListener('error', (e) => tell(String(e.message)));
+    addEventListener('unhandledrejection', (e) => tell(`A promise failed: ${e.reason?.message}`));
+  } });
 
   // Colour and type of the look. As a user style, so the app's own style wins (A15, A32).
   let style;

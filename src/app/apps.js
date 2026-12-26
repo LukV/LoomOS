@@ -7,10 +7,11 @@
 //
 // Three layers in one window: the page with her light, the app, and on top the shelf, a page of LoomOS that draws the
 // icons and the close icon. Over a sealed app the shelf covers everything and is see-through, so every key and click
-// lands there and none reach the app (A19). Keys that are not used here go on to the window, as if pressed on her light.
+// lands there and none reach the app (A19). Keys for the rest of LoomOS, such as the volume, are for whoever listens to
+// before-input-event on every page (main.js). The app that is always there gets its keys and clicks itself.
 //
 // Leaving never waits for anything: not for the app, not for the core and not for the shelf (A3).
-const { WebContentsView } = require('electron');
+const { WebContentsView, webContents } = require('electron');
 const { createHash } = require('node:crypto');
 const path = require('node:path');
 const frame = require('./frame.js');
@@ -45,7 +46,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
   page.setWindowOpenHandler(() => ({ action: 'deny' }));
   page.on('will-navigate', (event) => event.preventDefault());
   page.on('render-process-gone', () => { if (!window.isDestroyed()) load(); });
-  page.on('before-input-event', (event, input) => { if (pass(input)) event.preventDefault(); });
+  page.on('before-input-event', (event, input) => { if (onKey(input)) event.preventDefault(); });
   // The close icon also works while the shelf itself is too busy to notice a click.
   page.on('before-mouse-event', (event, mouse) => {
     if (!current() || mouse.x < shelf.getBounds().width - CORNER || mouse.y > CORNER || !['mouseDown', 'mouseUp'].includes(mouse.type) || mouse.button !== 'left') return;
@@ -57,6 +58,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
   page.ipc.on('shelf:close', () => closeCurrent());
 
   const current = () => opening || shown;
+  const ours = new WeakSet(); // pages of apps shown here
   let hiding, said = '';
   function draw() {
     if (window.isDestroyed()) return;
@@ -66,9 +68,11 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       place();
       window.contentView.addChildView(shelf); // back on top of whatever was added
       shelf.setVisible(true);
-      if (icons || app.app !== 'us' || !app.view) page.focus();
+      if (icons || app.app !== 'us' || !app.view) page.focus(); else app.view.webContents.focus();
     } else {
-      window.webContents.focus();
+      // Back to her, unless the person is somewhere else by now, such as in the text view.
+      const focused = webContents.getFocusedWebContents();
+      if (!focused || focused === page || ours.has(focused)) window.webContents.focus();
       hiding = setTimeout(() => shelf.setVisible(false), FADE);
     }
     const say = icons ? '' : app ? `${app.name} is open. Escape closes it.` : '';
@@ -112,7 +116,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
 
   async function show(m) {
     opening?.cancel();
-    const mine = opening = { app: m.app, name: m.name, version: m.version ?? null, paused: false, cancel() { this.cancelled = true; this.frame?.close(); this.us?.close?.(); } };
+    const mine = opening = { app: m.app, name: m.name, version: m.version ?? null, paused: false, cancel() { this.cancelled = true; this.frame?.close(); } };
     icons = null;
     draw();
     let next;
@@ -151,7 +155,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       store: { get: async (id) => (await core.ask('data.get', { app: id })).data, set: (id, data) => core.ask('data.set', { app: id, data }) },
       onDone: () => { if (shown === it) closeCurrent('done'); },
       onProblem: () => { if (!wrong++) console.error('[apps] the open app has an error in it'); },
-      onKey: pass,
+      onKey,
       onEnd(reason) {
         if (reason === 'slows her light') tooHeavy.add(key);
         if (!it || shown !== it || it.replaced) return; // it never got as far as the screen, or it was ended here
@@ -162,6 +166,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
       },
     });
     mine.view = f.view;
+    ours.add(f.view.webContents);
     window.contentView.addChildView(shelf); // the app came in on top of it
     await f.ready;
     it = {
@@ -171,20 +176,27 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
     return it;
   }
 
-  // The one app that belongs to LoomOS (A36). It has its own page, keys and clicks, and closes itself.
+  // The one app that belongs to LoomOS (A36). It has its own page, keys and clicks, and asks to be closed on Escape.
   async function makeUs(mine) {
     const { width, height } = window.getContentBounds();
-    const us = mine.us = await openUs({ core, bounds: { x: 0, y: 0, width, height }, onClose: () => closeCurrent() });
-    if (mine.cancelled) { us.close?.(); return null; }
-    const view = us.view || us;
-    view.webContents.on('before-input-event', (event, input) => { if (pass(input)) event.preventDefault(); });
-    window.contentView.addChildView(view);
-    window.contentView.addChildView(shelf);
-    view.webContents.focus();
-    return { ...pick(mine), view, async stop() {
+    const view = await openUs({ core, bounds: { x: 0, y: 0, width, height }, onClose: () => closeCurrent() });
+    const wc = view.webContents;
+    const stop = () => {
       if (!window.isDestroyed()) window.contentView.removeChildView(view);
-      if (us.close) await us.close(); else if (!view.webContents.isDestroyed()) view.webContents.close();
-    } };
+      if (!wc.isDestroyed()) wc.close();
+    };
+    if (mine.cancelled) { stop(); return null; }
+    ours.add(wc);
+    let there = false; // until its page is there, nothing in it can hear Escape
+    wc.once('did-finish-load', () => { there = true; });
+    wc.on('before-input-event', (event, input) => { if (!there && onKey(input)) event.preventDefault(); });
+    wc.on('render-process-gone', () => {
+      if (current()?.view !== view) return;
+      leave(); draw();
+      quietly('app.failed', { app: 'us' });
+    });
+    window.contentView.addChildView(view);
+    return { ...pick(mine), view, stop: async () => stop() };
   }
   const pick = ({ app, name, version }) => ({ app, name, version });
 
@@ -261,12 +273,6 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
     }
     return false;
   }
-  function pass(input) {
-    if (onKey(input)) return true;
-    if (!window.isDestroyed()) window.webContents.emit('before-input-event', { preventDefault() {} }, input);
-    return false;
-  }
-
   window.once('closed', detach);
   function detach() {
     clearInterval(minutes); clearTimeout(hiding); clearTimeout(waiting);

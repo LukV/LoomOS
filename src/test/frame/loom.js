@@ -20,9 +20,10 @@ async function standInUs({ onClose }) {
   const view = new WebContentsView();
   view.setBackgroundColor('#00000000');
   view.setBounds(it.shell.contentView.getBounds());
-  await view.webContents.loadURL('data:text/html,<body style="margin:0;padding:60px;color:white;font:28px sans-serif">What I know about you<p><button onclick="document.title=\'touched\'">Forget</button><script>keys=[];onkeydown=(e)=>keys.push(e.key)</script>');
+  await view.webContents.loadURL('data:text/html,<body style="margin:0;padding:60px;color:white;font:28px sans-serif">What I know about you<p><button onclick="document.title=\'touched\'">Forget</button><script>keys=[];onkeydown=(e)=>{keys.push(e.key);if(e.key==="Escape")document.title="close"}</script>');
+  view.webContents.on('page-title-updated', (_e, title) => { if (title === 'close') onClose(); });
   log.us += 1; loom.usView = view; loom.usClose = onClose;
-  return { view, close() { view.webContents.close(); } };
+  return view;
 }
 
 loom.start = async ({ apps = [] } = {}) => {
@@ -42,7 +43,8 @@ loom.start = async ({ apps = [] } = {}) => {
   loom.client.on('*', (m) => log.events.push(m));
   loom.other = await connect({ socket: path.join(dir, 'run/core.sock') }); // the terminal, or her voice
   loom.apps = attach({ window: it.shell, core: loom.client, light, sound, openUs: standInUs, now: at });
-  it.shell.webContents.on('before-input-event', (e, input) => { log.passed = input.key; if (loom.apps.onKey(input)) e.preventDefault(); });
+  it.shell.webContents.on('before-input-event', (e, input) => { if (loom.apps.onKey(input)) e.preventDefault(); });
+  it.shell.contentView.children[0].webContents.on('before-input-event', (_e, input) => { log.passed = input.key; }); // as main.js does, on every page
   loom.scene = scene;
   it.shell.show(); it.shell.focus(); it.shell.webContents.focus();
 };
@@ -51,7 +53,8 @@ loom.shelf = () => it.shell.contentView.children.find((v) => v.webContents?.getU
 loom.see = (code) => loom.shelf().webContents.executeJavaScript(code);
 loom.at = (hour) => { loom.hour = hour; return loom.scene(`hour = ${hour}`); };
 loom.open = async (id) => { await loom.other.ask('app.open', { app: id }); await until(() => loom.apps.now().app === id && !loom.apps.now().opening, 7000, `${id} open`); };
-loom.home = () => until(() => !loom.apps.now().app && !loom.apps.now().icons, 3000, 'back with her');
+// Back with her: nothing is open, and no page of an app is left on the screen.
+loom.home = () => until(() => !loom.apps.now().app && !loom.apps.now().icons && it.shell.contentView.children.length === 1, 3000, 'back with her');
 
 // Real input: from the X server, not from Electron.
 const xtest = (...what) => run('python3', ['-I', path.join(__dirname, 'hand.py'), ...what.map(String)]);
