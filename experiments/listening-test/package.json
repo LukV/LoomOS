@@ -1,0 +1,9 @@
+{
+  "name": "loomos-listening-test",
+  "version": "0.1.0",
+  "description": "Hear her live voice before building it into LoomOS",
+  "private": true,
+  "main": "main.js",
+  "scripts": { "start": "electron ." },
+  "devDependencies": { "electron": "45.8.2" }
+}
