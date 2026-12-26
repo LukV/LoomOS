@@ -13,5 +13,5 @@ What was unclear while building, what was chosen, and how to change it.
 | F7 | Where the icons go: her light runs through the middle of the screen, and in the sketch it moved up | Below the middle. Her light stays where it is | `#icons` in `app/shelf/shelf.css` |
 | F8 | How to tell two breathing apps apart by their icon | Each gets its own hand-drawn circle, made from its id, and its name below. Another kind of app needs a drawing of its own later | `circle` and `DRAW` in `app/shelf/shelf.js` |
 | F9 | The close icon in thin light would vanish on an app that paints that corner in the same colour | It has its own ground of dark glass | `#close` in `app/shelf/shelf.css` |
-| F10 | Icons asked for by voice while an app is open | They appear over it, on a darkened room. The app goes on until another one is opened | `body.over` in `app/shelf/shelf.css` |
+| F10 | Icons asked for by voice while an app is open | The app steps out of sight and goes on, and the icons appear on a darkened room. Escape brings it back | `draw` in `app/apps.js`, `body.over` in `app/shelf/shelf.css` |
 | F11 | Which text colour on the room (Q14) | One colour for the whole screen: light when that is nearly as good, otherwise dark, with a soft shade as strong as the hour needs | `choose` in `app/frame-style.js` |

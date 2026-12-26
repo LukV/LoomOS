@@ -66,6 +66,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
     clearTimeout(hiding);
     if (icons || app) {
       place();
+      app?.view?.setVisible(!icons); // icons between the words of an app would be hard to read. It goes on meanwhile
       window.contentView.addChildView(shelf); // back on top of whatever was added
       shelf.setVisible(true);
       if (icons || app.app !== 'us' || !app.view) page.focus(); else app.view.webContents.focus();
