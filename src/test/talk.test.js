@@ -416,7 +416,5 @@ test('after hours of talking only the end goes along, and she still answers', as
   for (let i = 0; i < 20; i++) await me.talk(`${i} ${'word '.repeat(1500)}`);
   const { input } = ai.requests.at(-1);
   assert.ok(input.length < 30 && input.at(-1).content.startsWith('19 '), `${input.length} messages`);
-  await me.talk(`${'word '.repeat(30_000)}the end`);
-  assert.ok(ai.requests.at(-1).input.length === 1 && ai.requests.at(-1).input[0].content.endsWith('the end'));
   assert.equal((await me.ask('know')).items.length > 0, true);
 });

@@ -323,12 +323,7 @@ class Talk {
   }
 
   // The end of the conversation matters most.
-  lately(room) {
-    let left = room;
-    const some = this.history.slice(this.history.findLastIndex((h) => (left -= h.content.length) < 0) + 1);
-    const last = this.history.at(-1);
-    return some.length || !last ? some : [{ ...last, content: last.content.slice(-room) }];      // one text that is too long by itself
-  }
+  lately(room) { return this.history.slice(this.history.findLastIndex((h) => (room -= h.content.length) < 0) + 1); }
 
   // ---- For the live voice: what a session is made with
 
