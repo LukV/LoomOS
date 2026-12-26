@@ -107,7 +107,7 @@ There should be one of her. LoomOS cannot stop someone from opening the same fil
 
 ## The key for the AI service
 
-- **W17** Each computer needs it once. You type it when she asks for internet, or later in the terminal. It is stored outside
+- **W17** Each computer needs it once. You type it when she asks for internet, or later in the app that is always there (A39) or the terminal. It is stored outside
   the world, readable only by her own user, and never shown again, logged or packed. After a move you type it again.
 
 ## The system under it

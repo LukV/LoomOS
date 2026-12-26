@@ -12,7 +12,7 @@ Five texts say what LoomOS must do. They say what must be true, and leave how to
 
 **The first release candidate:** you meet her and find her name together. She makes a breathing app out of what you
 said, changes it when you ask, and can put it back. She knows you after a restart and after a move to another computer.
-You reach her by voice and light, or through a terminal.
+You reach her by voice and light, or through a terminal. One app is there from the start, with what she knows and the settings.
 
 **Not in it:** longer memory, coaching over time, piano, games, agenda, orders, Dutch as a promise, installing over a whole disk.
 

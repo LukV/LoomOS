@@ -27,7 +27,7 @@ endless loop. What did hold, in Electron 45.8.2:
 Apps behave as on a phone, because LoomOS should be able to live on one later.
 
 - **A26** One app at a time, filling the screen. No windows and no apps side by side.
-- **A27** Ask her to show your apps and their icons appear. They go away when you open one or say so. The last icon is a plus.
+- **A27** Ask her to show your apps and their icons appear, the one that is always there first (A37). They go away when you open one or say so. The last icon is a plus.
 - **A28** The plus invites you to make another app. It starts a conversation, not a form or a store.
 - **A29** On a computer you close an app with a close icon, on a phone by swiping it away. Closing brings you back to her.
 - **A30** LoomOS draws the icons and the close icon, above the app and outside its reach. An app cannot cover, move or imitate them
@@ -36,6 +36,25 @@ Apps behave as on a phone, because LoomOS should be able to live on one later.
 **Proposed for the first release candidate:** the icons, the plus and the close icon, on a computer. The plus leads to a
 breathing app, or to her saying that something else is beyond her for now (A17). Phones and swiping come later, but nothing
 may depend on a mouse alone: every icon is also reachable by voice and by key.
+
+## The one app that is always there
+
+Decided: what she knows and the settings are one app, there from the start, as minimal as possible but not more minimal. "What do
+you know about me?" opens it, because a spoken answer alone stops working as it grows. How it works below is proposed.
+
+- **A36** It belongs to LoomOS and is not made by her, because it shows everything she keeps, and no sealed app may do that. So
+  it is the only exception to A7. She cannot change it, and neither can an app.
+- **A37** Its icon is the first, as the plus is the last. Its working name is "Us". The name is one setting in the code.
+- **A38** It shows the files of the world themselves, never her summary of them. She says the short version aloud (C21).
+- **A39** It has four parts and nothing else:
+  1. what she knows, each item with where it came from and a way to forget it
+  2. how she is: her look and voice
+  3. open doors, each with a way to close it
+  4. this computer: internet and the key for the AI service, which can be replaced but is never shown (W17)
+- **A40** The terminal shows and does the same with `know` and `forget`. Forgetting asks once, because it cannot be undone (W2).
+
+**In the first release candidate** it shows only what W1 keeps: names, apps with the words that led to them, look and voice. The
+part for doors is left out, because there are none yet. An empty part is not shown.
 
 ## What an app may ask for
 
@@ -103,7 +122,7 @@ For the builder now: do not assume that every app uses `thread`, that `needs` is
 
 ## Made in the moment
 
-- **A7** No finished app is stored in LoomOS. A breathing app in the code, or a template with only the numbers left open, breaks this rule.
+- **A7** No finished app is stored in LoomOS, except the one in A36. A breathing app in the code, or a template with only the numbers left open, breaks this rule.
 - **A8** `because` in `app.json` holds your words that led to the app.
 - **A17** In the first release candidate she makes breathing apps only. Asked for something else, she says it is beyond her for now.
 - **A9** If making it fails, she says so. She does not show something else as if it were hers.

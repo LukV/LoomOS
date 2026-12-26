@@ -56,6 +56,9 @@ K6, K23 and K25 need a computer with an ordinary connection. If there is none, t
   with the key, ten times each, also while the app hangs. You are always back with her within three seconds. A hostile app
   that draws a false close icon or tries to cover the real one does not keep you in.
 
+- **K30** Everything in the world folder is shown in the app that is always there and by `know`, and both show the same, compared with
+  the files by plain code. Something forgotten in one is gone from the other and from the files at once. The key for the AI service appears nowhere.
+
 ## Look
 
 - **K26** Pictures of LoomOS beside the reference in Clay with Light, at the same moment and size: at rest, you speaking,
