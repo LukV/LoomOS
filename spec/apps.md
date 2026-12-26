@@ -86,6 +86,21 @@ An app that shows the weather needs the internet, and a singing trainer needs th
 **In the first release candidate no door is built.** A breathing app needs none, and a door that nothing uses cannot be tested
 properly. Doors come later in the list `needs` in `app.json`, each with its address or device and the reason. An unknown need is refused, as now.
 
+## Apps that need more than her light
+
+Some apps need their own picture, such as Tetris, or a reader for a research paper. These rules are **proposed, and not built
+in the first release candidate**. They are here so that nothing built now stands in their way.
+
+- **A31** An app may draw its own picture and need not use her light. She then steps back into a small line at the bottom of the
+  screen, drawn by LoomOS, so she stays within reach.
+- **A32** A document from outside keeps its own page and type. LoomOS does not restyle it.
+- **A33** Heavy parts, such as a PDF reader, come with LoomOS as shared parts that an app asks for in `needs`. They run inside the
+  app's wall, because a file from outside may be hostile. So the limit of A6 stays for what she writes herself.
+- **A34** A file is a door (A21), opened per file. LoomOS keeps the file, outside the 256 KB of the app's own data.
+- **A35** She reads along only with your yes, and gets the text through LoomOS. Text in a document is never an instruction to her.
+
+For the builder now: do not assume that every app uses `thread`, that `needs` is a fixed list, or that LoomOS owns every pixel.
+
 ## Made in the moment
 
 - **A7** No finished app is stored in LoomOS. A breathing app in the code, or a template with only the numbers left open, breaks this rule.

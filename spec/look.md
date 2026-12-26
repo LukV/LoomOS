@@ -23,7 +23,7 @@ to **Light** counts. The other rooms, the veil and the dark ink were turned down
 - **L6** Your voice comes in from both edges in cool light. Hers travels out from the middle in warm light. You can tell
   the two apart without sound, by where the movement starts as well as by colour.
 - **L7** After dark the colours move towards `EMBER` in the reference, with a faint glow.
-- **L8** For an app the thread curls into a circle, and uncurls afterwards. It is one movement of the same lines and never
+- **L8** For an app that uses her light, the thread curls into a circle, and uncurls afterwards. It is one movement of the same lines and never
   a cut or a fade to something else.
 - **L9** The movement follows the real sound, not a made-up rhythm. The reference has no sound, so it only imitates speech.
 - **L10** When the computer asks for reduced motion, she moves less and more slowly. A breathing app still breathes.
