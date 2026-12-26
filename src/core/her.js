@@ -30,8 +30,8 @@ function shorten(text) {
 }
 
 class Talk {
-  constructor(core, { silence = SILENCE, retry = RETRY, random } = {}) {
-    Object.assign(this, { core, silence, retry });
+  constructor(core, { silence = SILENCE, retry = RETRY, voiceTime = 15_000, random } = {}) {
+    Object.assign(this, { core, silence, retry, voiceTime });
     this.turns = [];          // what was said, for the clients
     this.history = [];        // the same for the model, with notes on what happened in between
     this.opened = false;      // her first line has been said
@@ -243,8 +243,13 @@ class Talk {
     if (!this.trouble || this.closed) return;
     if (reason) return this.lose(reason, !this.opened);
     this.found();
-    if (!this.opened) this.greet();
+    if (!this.opened) this.greetWhenHeard();
     else if (this.wants) this.think();
+  }
+  // A client that carries the voice gets the time to say her first line itself.
+  greetWhenHeard() {
+    if (!this.core.canVoice()) return this.greet();
+    this.retrying = setTimeout(() => { if (!this.opened && !this.opening && !this.closed) this.greet(); }, this.voiceTime);
   }
   found() {
     clearTimeout(this.retrying);
@@ -270,7 +275,10 @@ class Talk {
   session() {
     const { voice } = this.core.world;
     const start = this.opened ? [] : [{ type: 'message', role: 'developer', content: [{ type: 'input_text', text: `Speak first. Say exactly: "${this.line()}" Then stop and listen.` }] }];
-    const past = this.history.map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
+    // The service takes 128 messages and 8,192 tokens. The end of the conversation matters most.
+    let room = 16_000;
+    const lately = this.history.slice(-100);
+    const past = lately.slice(lately.findLastIndex((h) => (room -= h.content.length) < 0) + 1).map((h) => ({ type: 'message', role: h.role, content: [{ type: h.role === 'assistant' ? 'output_text' : 'input_text', text: h.content }] }));
     return {
       model: voice.model,
       instructions: `${C.CHARACTER}\n\n${this.now(true)}\n\n${C.LIVE}\n\nHow you sound: ${voice.description}`,

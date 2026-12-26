@@ -26,7 +26,8 @@ const HELP = `Type to talk to her. These lines are for LoomOS itself:
 
 Start a line with a space to say one of these words to her.`;
 
-const tty = process.stdout.isTTY && !('NO_COLOR' in process.env) && process.env.TERM !== 'dumb';
+const inside = process.env.LOOMOS_VIEW === '1';   // shown by the graphical layer, which understands the colours and conceals after \x1b[8m
+const tty = (process.stdout.isTTY || inside) && !('NO_COLOR' in process.env) && process.env.TERM !== 'dumb';
 const paint = (rgb) => (s) => (tty ? `\x1b[38;2;${rgb}m${s}\x1b[39m` : s);
 const amber = paint('255;205;130'), cool = paint('150;225;215'), grey = paint('150;130;118');
 const ROOM = '#1d1210';
@@ -48,12 +49,13 @@ const her = (s) => print(`${amber(safe(s))}\n`);
 
 function question(text, { hidden = false } = {}) {
   note(text);
+  if (inside && hidden) process.stdout.write('\x1b[8m');
   if (lines.length) return Promise.resolve((lines.shift() || '').trim());   // a script typed ahead
   return new Promise((ok) => {
     askedFor = (line) => { askedFor = null; hushed = false; ok(line.trim()); };
     hushed = hidden;
     if (hidden && process.stdin.isTTY) rl._writeToOutput = () => {};   // nothing that is typed appears
-  }).finally(() => { delete rl._writeToOutput; if (hidden) process.stdout.write('\n'); });
+  }).finally(() => { delete rl._writeToOutput; if (hidden) process.stdout.write(inside ? '\x1b[28m' : '\n'); });
 }
 const yes = async (text) => /^(y|yes|j|ja)$/i.test(await question(`${text} (yes or no)`));
 const size = (n) => (n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed(1)} KB`);
@@ -210,7 +212,7 @@ async function main() {
     if (line === undefined) continue;
     if (line === null) { if (!process.stdin.isTTY) await settled(); return finish(); }
     await take(line);
-    if (!process.stdin.isTTY) await settled();   // a script waits for her, a person need not
+    if (!process.stdin.isTTY && !inside) await settled();   // a script waits for her, a person need not
   }
 }
 main().catch((err) => {

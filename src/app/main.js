@@ -1,77 +1,173 @@
-// LoomOS shell: one full-screen window that owns the display.
-// Everything the user sees is in scene.html / scene.js. This file only provides
-// the window, the microphone permission, and the way out.
-const { app, BrowserWindow, protocol, net, session, powerSaveBlocker, systemPreferences } = require('electron');
+'use strict';
+// The graphical layer: one window that owns the display, and a client of the core.
+// Drawing and listening happen in scene.html. Here are the window, the line to the core, the way out and the text view.
+const { app, BrowserWindow, WebContentsView, ipcMain, protocol, net, session, powerSaveBlocker, systemPreferences } = require('electron');
+const { execFile, spawn } = require('node:child_process');
+const { EventEmitter } = require('node:events');
+const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
+const { connect } = require('../core/client.js');
+const { CLAY } = require('../core/look.js');
+const { STORED } = require('../core/character.js');
 
 const ORIGIN = 'loom://shell';
-const ROOT = __dirname;
 const windowed = process.argv.includes('--windowed');
+const hour = process.argv.map((a) => /^--hour=([\d.]+)$/.exec(a)).find(Boolean);   // to see the room at another time
+const FRAME = path.join(__dirname, 'apps.js');
 
-// Her opening line must play without a click.
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');       // she speaks without a click
 // A real origin (rather than file://) so the microphone and audio analysis work.
-protocol.registerSchemesAsPrivileged([
-  { scheme: 'loom', privileges: { standard: true, secure: true, supportFetchAPI: true } },
-]);
-
+protocol.registerSchemesAsPrivileged([{ scheme: 'loom', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+const PAGES = new Set(['scene.html', 'scene.js', 'room.js', 'light.js', 'sound.js', 'live.js', 'words.js', 'view.html', 'view.js']);
 function serve(request) {
-  const url = new URL(request.url);
-  const file = path.normalize(path.join(ROOT, decodeURIComponent(url.pathname)));
-  if (url.host !== 'shell' || !file.startsWith(ROOT + path.sep)) {
-    return new Response('Not found', { status: 404 });
-  }
-  return net.fetch(pathToFileURL(file).toString());
+  const url = new URL(request.url), file = url.pathname.slice(1);
+  if (url.host !== 'shell' || !PAGES.has(file)) return new Response('Not found', { status: 404 });
+  return net.fetch(pathToFileURL(path.join(__dirname, file)).toString());
 }
 
+// ---- The line to the core. It stays the same object when the core has to be started again.
+
+class Core extends EventEmitter {
+  constructor(can) { super(); this.setMaxListeners(0); this.can = can; this.here = false; }
+  async open() {
+    for (let wait = 500; ; wait = Math.min(wait * 2, 10_000)) {
+      try { this.line = await connect({ can: this.can, start: true }); break; } catch (err) {
+        console.error(`[core] ${err.code || err.message}`);
+        await new Promise((ok) => setTimeout(ok, wait));
+      }
+    }
+    this.line.on('*', (m) => { this.emit(m.type, m); this.emit('*', m); });
+    this.line.on('gone', () => { this.here = false; this.emit('gone', {}); if (!leaving) setTimeout(() => this.open(), 500); });
+    this.here = true;
+    this.emit('here', {});
+  }
+  async ask(type, more) {
+    if (!this.here) throw Object.assign(new Error('LoomOS is starting.'), { code: 'gone' });
+    return this.line.ask(type, more);
+  }
+}
+let leaving = false, scene = null, apps = null;
+app.on('before-quit', () => { leaving = true; });
+const core = new Core(['voice', ...(fs.existsSync(FRAME) ? ['apps'] : [])]);
+const toScene = (...given) => { if (scene && !scene.isDestroyed()) scene.webContents.send(...given); };
+
+// Her light and the sounds, for whoever draws the apps. The values are limited in the page.
+const light = Object.fromEntries(['shape', 'freeze', 'release', 'step-back'].map((name) => [name, (given = {}) => toScene('light', name, given)]));
+const sound = Object.fromEntries(['play', 'silence'].map((name) => [name, (given = {}) => toScene('sound', name, given)]));
+// Until the frame is there: no apps, and everything goes on.
+const noApps = () => ({ showIcons() {}, hideIcons() {}, open() {}, closeCurrent() {}, onKey: () => false });
+
+// What our own pages may ask. The rest of the protocol is for the terminal and the frame.
+const ALLOWED = new Set(['begin', 'stir', 'tell', 'spoken', 'look', 'key', 'networks', 'network.join',
+  'voice.start', 'voice.stop', 'voice.heard', 'voice.said', 'voice.act']);
+const ours = (event) => event.senderFrame?.url.startsWith(`${ORIGIN}/`) && event.senderFrame.parent === null;
+ipcMain.handle('ask', async (event, type, more) => {
+  if (!ours(event) || !ALLOWED.has(type)) return { ok: false, code: 'unknown', message: 'Not allowed' };
+  try { return { ...await core.ask(type, more), ok: true }; } catch (err) { return { ok: false, code: err.code || 'fault', message: err.message }; }
+});
+ipcMain.handle('boot', async (event) => {
+  if (!ours(event)) return null;
+  let look = CLAY;                       // only until the core is there, and when her world cannot be read
+  if (core.here) ({ look } = await core.ask('look').catch(() => ({ look: CLAY })));
+  return { look, stored: STORED, here: core.here, hour: hour ? Number(hour[1]) : null };
+});
+
+// ---- The text view (L11): the real terminal program, inside the window
+
+const text = {
+  view: null, run: null, shown: false,
+  make() {
+    this.view = new WebContentsView({ webPreferences: PREFERENCES() });
+    this.view.setBackgroundColor('#1d1210');
+    stay(this.view.webContents);
+    this.view.webContents.loadURL(`${ORIGIN}/view.html`);
+  },
+  place() { const { width, height } = scene.getContentBounds(); this.view.setBounds({ x: 0, y: 0, width, height }); },
+  start() {
+    this.run = spawn(process.execPath, [path.join(__dirname, '../terminal/loom.js')], { env: { ...process.env, ELECTRON_RUN_AS_NODE: '1', LOOMOS_VIEW: '1', TERM: 'xterm', NO_COLOR: undefined } });
+    const mine = this.run;
+    for (const out of [mine.stdout, mine.stderr]) { out.setEncoding('utf8'); out.on('data', (s) => this.view.webContents.send('text', s)); }
+    mine.stdin.on('error', () => {});
+    mine.on('exit', () => { if (this.run === mine) { this.run = null; this.hide(); this.view?.webContents.send('text', null); } });
+  },
+  async show() {
+    if (!this.view) { this.make(); await new Promise((ok) => this.view.webContents.once('did-finish-load', ok)); }
+    if (!this.run) this.start();
+    this.place();
+    scene.contentView.addChildView(this.view);   // on top, also above an app
+    this.shown = true;
+    this.view.webContents.focus();
+  },
+  hide() {
+    if (!this.shown) return;
+    this.shown = false;
+    if (scene && !scene.isDestroyed()) { scene.contentView.removeChildView(this.view); scene.webContents.focus(); }
+  },
+};
+ipcMain.on('type', (event, line) => { if (ours(event) && event.sender === text.view?.webContents) text.run?.stdin.write(`${String(line).replace(/[\r\n]+/g, ' ')}\n`); });
+core.on('app.opened', () => text.hide());        // what was asked for in text should be seen
+
+// ---- Keys, wherever the focus is
+
+function louder(up) {
+  // The volume of the computer, so that it holds for everything. Without it, the volume of this page.
+  execFile('wpctl', ['set-volume', '-l', '1.5', '@DEFAULT_AUDIO_SINK@', up ? '5%+' : '5%-'], (err) => { if (err) toScene('volume', up ? 1.15 : 1 / 1.15); });
+}
+function keys(contents, event, input) {
+  if (input.type !== 'keyDown') return;
+  const with2 = input.control && input.alt;
+  // By letter and by position, so it works on AZERTY and QWERTY.
+  const is = (letter) => with2 && (input.key.toLowerCase() === letter || input.code === `Key${letter.toUpperCase()}`);
+  const done = () => event.preventDefault();
+  if (is('q')) { done(); return app.quit(); }
+  if (is('t')) { done(); if (!input.isAutoRepeat) { if (text.shown) text.hide(); else text.show(); } return; }
+  if (input.key === 'AudioVolumeUp' || with2 && input.key === 'ArrowUp') { done(); return louder(true); }
+  if (input.key === 'AudioVolumeDown' || with2 && input.key === 'ArrowDown') { done(); return louder(false); }
+  // The frame sees the keys of our page. For its own pages it listens itself.
+  if (contents === scene?.webContents && apps?.onKey(input)) done();
+}
+app.on('web-contents-created', (_e, contents) => { contents.on('before-input-event', (event, input) => keys(contents, event, input)); });
+
+// ---- The window
+
+const PREFERENCES = () => ({ preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false });
+// Our pages stay where they are.
+function stay(contents) { contents.on('will-navigate', (e) => e.preventDefault()); contents.setWindowOpenHandler(() => ({ action: 'deny' })); }
 function createWindow() {
-  const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    kiosk: !windowed,
-    frame: windowed,
-    show: false,
-    backgroundColor: '#000000',
-    autoHideMenuBar: true,
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  const win = scene = new BrowserWindow({
+    width: 1280, height: 800, kiosk: !windowed, frame: windowed, show: false, backgroundColor: '#000000', autoHideMenuBar: true, webPreferences: PREFERENCES(),
   });
   win.removeMenu();
   win.once('ready-to-show', () => win.show());
-
-  win.webContents.on('before-input-event', (event, input) => {
-    if (input.type !== 'keyDown' || !input.control || !input.alt) return;
-    // By letter and by position, so it works on AZERTY and QWERTY.
-    if (input.key.toLowerCase() === 'q' || input.code === 'KeyQ') { event.preventDefault(); app.quit(); }
-  });
-  win.webContents.on('will-navigate', (event) => event.preventDefault());
-  win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  win.on('resize', () => { if (text.shown) text.place(); });
+  stay(win.webContents);
   win.webContents.on('console-message', (e) => console.log(`[scene] ${e.message}`));
   // A crash must never leave a black screen that looks like silence.
-  win.webContents.on('render-process-gone', (_e, details) => {
-    console.error(`[shell] scene stopped: ${details.reason}`);
-    app.exit(1);
-  });
-
+  win.webContents.on('render-process-gone', (_e, details) => { console.error(`[shell] scene stopped: ${details.reason}`); app.exit(1); });
   win.loadURL(`${ORIGIN}/scene.html`);
+  return win;
 }
 
 app.whenReady().then(async () => {
   protocol.handle('loom', serve);
-
-  // Only our own scene, and only the microphone.
+  // Only our own pages, and only the microphone.
   const fromScene = (url) => typeof url === 'string' && url.startsWith(ORIGIN);
   session.defaultSession.setPermissionRequestHandler((_wc, permission, allow, details) => {
     const audioOnly = permission === 'media' && !(details.mediaTypes || []).includes('video');
     allow(audioOnly && fromScene(details.requestingUrl));
   });
-  session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) =>
-    permission === 'media' && fromScene(origin));
-
+  session.defaultSession.setPermissionCheckHandler((_wc, permission, origin) => permission === 'media' && fromScene(origin));
   if (process.platform === 'darwin') await systemPreferences.askForMediaAccess('microphone');
   powerSaveBlocker.start('prevent-display-sleep');
-  createWindow();
-});
 
+  core.on('*', (m) => toScene(m.type, m));
+  core.on('gone', () => toScene('gone', {}));
+  core.on('here', () => toScene('here', {}));
+  const window = createWindow();
+  apps = fs.existsSync(FRAME) ? require(FRAME).attach({ window, core, light, sound }) : noApps();
+  // The light comes at once. She speaks when the page and the core are both there.
+  core.open();
+}).catch((err) => { console.error(`[shell] ${err.stack}`); app.exit(1); });
 app.on('window-all-closed', () => app.quit());
+app.on('quit', () => text.run?.kill());

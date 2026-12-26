@@ -51,6 +51,7 @@ class FakeAI {
     }
     return { items: [], calls: [], text: JSON.stringify({ danger: false, ...a }) };
   }
+  async makeVoice(request) { if (this.down) throw new Refused(this.down, 'down'); (this.made ||= []).push(request); return { id: `voice_made_${this.made.length}` }; }
   async openVoice(request) { if (this.down) throw new Refused(this.down, 'down'); this.voices.push(request); return { sdp: 'answer' }; }
 }
 

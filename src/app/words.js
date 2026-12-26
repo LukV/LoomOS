@@ -1,0 +1,73 @@
+'use strict';
+// Words on the room, only when she cannot speak or when something has to be typed (L2). Always readable (L12).
+(() => {
+  const box = document.getElementById('words');
+  let look = null, hourNow = () => 12, fading = 0, open = null, since = -1e9;
+
+  function paint() {
+    if (!look) return;
+    const { family, size, weight } = look.type, r = box.getBoundingClientRect();
+    const rect = { x: r.left / innerWidth, y: r.top / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight };
+    const { colour, shade, strength } = window.Room.textFor(look, hourNow(), rect);
+    const veil = `rgba(${shade.map(Math.round)}, ${strength.toFixed(2)})`;
+    Object.assign(box.style, { fontFamily: family, fontSize: `${size}px`, fontWeight: weight, color: `rgb(${colour.map(Math.round)})`, background: strength ? veil : 'none', boxShadow: strength ? `0 0 2em 1.4em ${veil}` : 'none' });
+  }
+  const line = (text) => { const p = document.createElement('p'); p.textContent = text; return p; };
+  // `stays`: until something else comes. Otherwise as long as it takes to read.
+  function show(text, { stays = false } = {}) {
+    if (open) { open.message.textContent = text; return paint(); }
+    // Two things said right after each other are both read.
+    const together = box.classList.contains('shown') && performance.now() - since < 3000 && box.querySelectorAll('p').length < 3 && box.lastChild?.textContent !== '…';
+    if (together) box.append(line(text)); else box.replaceChildren(line(text));
+    since = performance.now();
+    box.classList.add('shown');
+    paint();
+    clearTimeout(fading);
+    text = box.textContent;
+    if (!stays) fading = setTimeout(hide, 3500 + text.length * 70);
+  }
+  function hide() { clearTimeout(fading); open?.done(null); box.classList.remove('shown'); since = -1e9; }
+
+  function ask(text, make) {
+    open?.done(null);
+    clearTimeout(fading);
+    return new Promise((ok) => {
+      const message = line(text);
+      const mine = open = { message, done: (v) => { if (open === mine) open = null; window.removeEventListener('keydown', key, true); ok(v); } };
+      const { element, key } = make(mine);
+      box.replaceChildren(message, element);
+      window.addEventListener('keydown', key, true);
+      box.classList.add('shown');
+      element.querySelector('input')?.focus();
+      paint();
+    });
+  }
+  // Something typed. Gives the text, or null when it was put away with Escape or by something else.
+  const typed = (text, { secret = false, first = '' } = {}) => ask(text, (mine) => {
+    const form = document.createElement('form'), input = document.createElement('input');
+    Object.assign(input, { type: secret ? 'password' : 'text', value: first, autocomplete: 'off', spellcheck: false });
+    input.setAttribute('aria-label', text || 'Say something');
+    form.append(input);
+    form.onsubmit = (e) => { e.preventDefault(); mine.done(input.value.trim()); };
+    return { element: form, key: (e) => { if (e.key === 'Escape') { e.stopPropagation(); hide(); } } };
+  });
+  // One of a list, with the arrow keys and Enter. Nothing depends on a mouse.
+  const chosen = (text, names) => ask(text, (mine) => {
+    const ul = document.createElement('ul');
+    let at = 0;
+    const mark = () => [...ul.children].forEach((li, i) => li.setAttribute('aria-selected', i === at));
+    ul.append(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
+    mark();
+    return { element: ul, key: (e) => {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (step) at = (at + step + names.length) % names.length;
+      else if (e.key === 'Enter') return mine.done(at);
+      else if (e.key === 'Escape') return hide();
+      mark();
+    } };
+  });
+
+  setInterval(paint, 20_000);
+  window.addEventListener('resize', paint);
+  window.Words = { show, hide, typed, chosen, setLook: (l, hour) => { look = l; hourNow = hour; paint(); }, get asking() { return Boolean(open); } };
+})();

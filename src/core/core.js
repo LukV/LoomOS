@@ -277,12 +277,12 @@ class Core {
     this.awake();
     if (this.voice && this.voice !== client) refuse('busy', 'Another part of LoomOS is already speaking for me.');
     const { talk } = this;
-    const session = talk.session();
     const speaksFirst = !talk.opened;
     talk.opening ||= speaksFirst;
     this.voice = client;
     try {
-      const { sdp: answer } = await this.ai.openVoice({ session, sdp, about: 'your microphone as long as the voice is on, and this conversation' });
+      await this.haveVoice();
+      const { sdp: answer } = await this.openVoice(talk, sdp);
       if (this.voice !== client) refuse('stopped', 'The voice was stopped.');
       // If the voice never says it, she still greets them in text.
       if (speaksFirst) setTimeout(() => this.giveUpOpening(talk), VOICE_OPENS).unref();
@@ -291,13 +291,40 @@ class Core {
     } catch (err) {
       if (this.voice === client) this.voice = null;
       if (speaksFirst) this.giveUpOpening(talk, err.code);
+      // The voice cannot come back by itself, so the core says so once and keeps trying (C26).
+      else if (['unreachable', 'no-key', 'bad-key', 'busy'].includes(err.code) && err.refused && talk === this.talk) talk.lose(err.code, false);
       throw err;
+    }
+  }
+  canVoice() { return [...this.clients].some((c) => c.can.has('voice')); }
+  // Her voice is made from its description once, and its id is kept in the world.
+  async haveVoice() {
+    if (this.world.voice.id || this.noVoice) return;
+    try {
+      const { id } = await this.ai.makeVoice({ description: this.world.voice.description, about: 'the description of how I sound, to make my voice' });
+      this.setVoiceId(id);
+    } catch (err) {
+      if (!err.refused || err.code !== 'refused') throw err;
+      this.noVoice = true;       // not again until LoomOS restarts: she speaks with a ready-made voice
+      this.log('refused: her voice was not made');
+    }
+  }
+  async openVoice(talk, sdp) {
+    const about = 'your microphone as long as the voice is on, and this conversation';
+    try { return await this.ai.openVoice({ session: talk.session(), sdp, about }); } catch (err) {
+      if (err.code !== 'bad-voice' || !this.world.voice.id || this.remade) throw err;
+      // W22: the id does not work here, for instance after a move to another account. Once per start, never in a circle.
+      this.remade = true;
+      this.setVoiceId(null);
+      await this.haveVoice();
+      talk.note('(LoomOS) Your old voice was not available here, so your voice was made again from its description and may sound different. Mention that in one short sentence, once, the next time you answer.');
+      return this.ai.openVoice({ session: talk.session(), sdp, about });
     }
   }
   giveUpOpening(talk, reason) {
     if (talk !== this.talk || talk.opened) return;
     talk.opening = false;
-    if (reason) talk.lose(reason, true); else talk.greet();
+    if (reason && !['refused', 'bad-voice', 'stopped'].includes(reason)) talk.lose(reason, true); else talk.greet();
   }
   stopVoice() {
     if (!this.voice) return;

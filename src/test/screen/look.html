@@ -35,13 +35,6 @@ function curl() {
   Path2D.prototype.lineTo = real;
   return { frames, mostPixelsInOneFrame: +most.toFixed(1), mostChangeOfSpeed: +mostTurn.toFixed(2), width: canvas.clientWidth };
 }
-function flat(c) {
-  const x = Math.round(c.width * 0.6), h = Math.round(c.height * 0.35), p = c.getContext('2d').getImageData(x, 0, 1, h).data;
-  let longest = 0, run = 1;
-  for (let y = 1; y < h; y++) { run = [0, 1, 2].every((k) => p[y * 4 + k] === p[y * 4 - 4 + k]) ? run + 1 : 1; longest = Math.max(longest, run); }
-  return longest;
-}
-function bands() { return [12, 17, 20, 23].map((h) => { seek('rest', 3, h); return flat(canvas); }); }
 async function times() {
   const out = {};
   for (const [name, h] of [['day', 12], ['night', 23]]) {

@@ -7,7 +7,7 @@ const path = require('node:path');
 const { CLAY } = require('../../core/look.js');
 
 const out = path.resolve(process.argv.at(-1));
-const W = 1280, H = 800;
+const [W, H] = (process.env.SIZE || '1280x800').split('x').map(Number);
 app.commandLine.appendSwitch('force-color-profile', 'srgb');
 const window = (page) => { const w = new BrowserWindow({ width: W, height: H, useContentSize: true, frame: false, webPreferences: { offscreen: false, backgroundThrottling: false } }); w.webContents.on('console-message', (e) => console.log(e.message)); return w.loadFile(page).then(() => w); };
 const save = async (w, name, code) => fs.writeFileSync(path.join(out, `${name}.png`), Buffer.from((await w.webContents.executeJavaScript(code)).split(',')[1], 'base64'));
@@ -27,17 +27,18 @@ app.whenReady().then(async () => {
   }
   if (!only) {
     console.log('curl', JSON.stringify(await mine.webContents.executeJavaScript('curl()')));
-    console.log('bands', JSON.stringify(await mine.webContents.executeJavaScript('bands()')), 'reference', JSON.stringify(await theirs.webContents.executeJavaScript(`(${bandsOf})`)));
+    console.log('bands', JSON.stringify(await mine.webContents.executeJavaScript(`[12, 17, 20, 23].map((h) => { seek('rest', 3, h); return (${steps})(canvas); })`)), 'reference', JSON.stringify(await theirs.webContents.executeJavaScript(`[12, 17, 20, 23].map((h) => { seek('rest', 3, h, 'light'); return (${steps})(document.querySelector('#clay canvas')); })`)));
     console.log('frame', JSON.stringify(await mine.webContents.executeJavaScript('times()')));
   }
   app.quit();
 });
-// The longest straight edge of one step in the empty top of the room at 23:00: many pixels that all step at once are a band.
-const bandsOf = `[12, 17, 20, 23].map((h) => { seek('rest', 3, h, 'light'); const c = document.querySelector('#clay canvas'); return flat(c); })`.replace('flat(c)', `(${flat})(c)`);
-function flat(c) {
-  // Along a column: how long the colour stays exactly the same.
-  const x = Math.round(c.width * 0.6), h = Math.round(c.height * 0.35), p = c.getContext('2d').getImageData(x, 0, 1, h).data;
-  let longest = 0, run = 1;
-  for (let y = 1; y < h; y++) { run = [0, 1, 2].every((k) => p[y * 4 + k] === p[y * 4 - 4 + k]) ? run + 1 : 1; longest = Math.max(longest, run); }
-  return longest;
+// Bands (L3): the largest step in the empty part of the room after averaging 9 by 9 pixels. A plain gradient has steps of 0.6.
+function steps(c) {
+  const w = Math.round(c.width * 0.7), h = Math.round(c.height * 0.3), x0 = Math.round(c.width * 0.23), p = c.getContext('2d').getImageData(x0, 20, w, h).data, N = 9;
+  const mean = (x, y) => { let n = 0; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) n += p[((y + j) * w + x + i) * 4]; return n / N / N; };
+  let most = 0;
+  for (let y = 0; y + N * 3 < h; y += 3) for (let x = 0; x + N * 3 < w; x += 7) {   // the middle against both sides
+    most = Math.max(most, Math.abs(mean(x + N, y) - (mean(x, y) + mean(x + 2 * N, y)) / 2), Math.abs(mean(x, y + N) - (mean(x, y) + mean(x, y + 2 * N)) / 2));
+  }
+  return +most.toFixed(2);
 }

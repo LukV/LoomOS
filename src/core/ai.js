@@ -2,7 +2,8 @@
 // The only place that talks to the AI service. Anything with the same methods can take its place:
 //   ready()                       -> null when it can be used, or a reason: no-key, bad-key, unreachable, busy, refused
 //   converse({ model, instructions, input, tools, schema, signal, about }) -> { text, calls: [{ id, name, args }], items }
-//   openVoice({ session, sdp, about })  -> { sdp }
+//   openVoice({ session, sdp, about })  -> { sdp }. Code bad-voice when the service does not know the voice
+//   makeVoice({ description, about })   -> { id }
 // `about` says in plain words what goes out. It reaches every client through onSent (C23).
 // Errors carry a code and never the service's own words: those can repeat part of the key or of what was said.
 const fs = require('node:fs');
@@ -34,7 +35,7 @@ const key = {
 class OpenAI {
   constructor({ onSent = () => {} } = {}) { this.onSent = onSent; this.dollars = 0; }
 
-  async request(method, route, body, { signal, about, wait = WAIT } = {}) {
+  async request(method, route, body, { signal, about, wait = WAIT, voice = false } = {}) {
     const secret = key.read();
     if (!secret) throw new Refused('no-key', 'There is no key for the AI service yet.');
     const payload = body && JSON.stringify(body);
@@ -51,9 +52,11 @@ class OpenAI {
           headers: { Authorization: `Bearer ${secret}`, ...(payload && { 'Content-Type': 'application/json' }) },
         });
         if (r.ok) return await r.json();
-        await r.body?.cancel();
+        // Of what the service says about an error only this is used: whether it is about the voice (W22).
+        if (r.status < 500 && voice && /voice/.test(JSON.stringify(await r.json().then((j) => [j.error?.param, j.error?.code]).catch(() => '')))) throw new Refused('bad-voice', 'The AI service does not know this voice.');
+        await r.body?.cancel().catch(() => {});
       } catch (err) {
-        if (signal?.aborted) throw err;
+        if (signal?.aborted || err.refused) throw err;
         throw new Refused('unreachable', 'The AI service cannot be reached.');
       } finally { clearTimeout(limit); signal?.removeEventListener('abort', give); }
       if (r.status === 401 || r.status === 403) throw new Refused('bad-key', 'The AI service does not accept the key.');
@@ -85,8 +88,13 @@ class OpenAI {
 
   // The key stays here: the client brings its WebRTC offer and gets the answer back.
   async openVoice({ session, sdp, about }) {
-    const made = await this.request('POST', '/live/sessions', { session, transport: { type: 'webrtc', sdp } }, { about });
+    const made = await this.request('POST', '/live/sessions', { session, transport: { type: 'webrtc', sdp } }, { about, voice: true });
     return { sdp: made.transport.sdp };
+  }
+  // Each call makes another voice and an account has room for 100, so the id is kept in the world.
+  async makeVoice({ description, about }) {
+    const made = await this.request('POST', '/audio/voices', { type: 'prompt', name: 'loom', prompt: description, model: 'auto' }, { about });
+    return { id: made.id };
   }
 }
 function parse(s) { try { return JSON.parse(s); } catch { return {}; } }

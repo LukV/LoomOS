@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'">
+<title>LoomOS in text</title>
+<style>
+  :root { color-scheme: dark; }
+  html, body { margin: 0; height: 100%; }
+  body { background: #1d1210; color: #cdb8aa; font: 17px/1.5 ui-monospace, "DejaVu Sans Mono", monospace; display: flex; flex-direction: column; }
+  #log { flex: 1; overflow-y: auto; margin: 0; padding: 28px 32px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+  form { display: flex; padding: 8px 32px 28px; color: #96e1d7; }
+  input { flex: 1; font: inherit; color: inherit; background: none; border: 0; outline: none; margin-left: .6em; }
+</style>
+</head>
+<body>
+<pre id="log" role="log" tabindex="-1"></pre>
+<form><label for="line">&gt;</label><input id="line" autocomplete="off" spellcheck="false"></form>
+<script src="view.js"></script>
+</body>
+</html>

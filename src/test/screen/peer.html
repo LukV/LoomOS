@@ -1,0 +1,34 @@
+<!doctype html><meta charset="utf-8"><title>In the place of OpenAI</title><script>
+// The other end of the line: real WebRTC, with a tone for her voice and events like those of gpt-live.
+let peer, channel, gain, t0 = 0, got = [], stop = 0;
+const audio = new AudioContext(), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+const emit = (m) => { if (channel?.readyState === 'open') channel.send(JSON.stringify(m)); };
+const ms = () => Math.round(performance.now() - t0);
+async function answer(sdp, { opening, never } = {}) {
+  peer = new RTCPeerConnection(); got = []; stop++;
+  const o = audio.createOscillator(), out = audio.createMediaStreamDestination(); gain = audio.createGain(); gain.gain.value = 0;
+  o.frequency.value = 220; o.connect(gain).connect(out); o.start(); await audio.resume();
+  peer.ondatachannel = ({ channel: c }) => { channel = c; c.onmessage = ({ data }) => take(JSON.parse(data)); c.onopen = async () => { await wait(100); if (never) return; t0 = performance.now(); emit({ type: 'session.started' }); if (opening) { await wait(300); say(opening); } }; };
+  peer.addTrack(out.stream.getAudioTracks()[0], out.stream);
+  await peer.setRemoteDescription({ type: 'offer', sdp });
+  await peer.setLocalDescription(await peer.createAnswer());
+  await new Promise((ok) => { if (peer.iceGatheringState === 'complete') ok(); peer.onicegatheringstatechange = () => peer.iceGatheringState === 'complete' && ok(); setTimeout(ok, 2000); });
+  return peer.localDescription.sdp;
+}
+function take(m) {
+  got.push({ ...m, at: ms() });
+  const line = /<say>(.*)<\/say>/.exec(m.content || '');
+  if (line) setTimeout(() => say(line[1]), 200);
+  else if (m.type === 'session.instructions.append' && /stop/i.test(m.content) && !window.deaf) stop++;
+}
+// Says it word by word, 250 ms each, until told to stop.
+async function say(text) {
+  const mine = ++stop;
+  gain.gain.value = 0.3;
+  for (const w of text.match(/\S+\s*/g)) { if (stop !== mine) break; emit({ type: 'session.output_transcript.delta', delta: w, start_ms: ms(), end_ms: ms() + 250 }); await wait(250); }
+  if (stop === mine || !window.talking) gain.gain.value = 0;
+}
+function hear(text) { emit({ type: 'session.input_transcript.delta', delta: text, start_ms: ms(), end_ms: ms() + 200 }); }
+function delegate(id) { emit({ type: 'session.delegation.created', delegation: { id, type: 'delegation', target: 'client' } }); }
+function vanish() { peer.close(); }
+</script>
