@@ -56,8 +56,8 @@
   const chosen = (text, names) => ask(text, (mine) => {
     const ul = document.createElement('ul');
     let at = 0;
-    const from = () => Math.min(Math.max(0, at - 3), Math.max(0, names.length - 7));                   // seven at a time
-    const mark = () => [...ul.children].forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.hidden = i < from() || i >= from() + 7; });
+    const from = () => Math.min(Math.max(0, at - 2), Math.max(0, names.length - 5));                   // five at a time, so that they stay below her light
+    const mark = () => [...ul.children].forEach((li, i) => { li.setAttribute('aria-selected', i === at); li.hidden = i < from() || i >= from() + 5; });
     ul.append(...names.map((n) => { const li = document.createElement('li'); li.textContent = n; return li; }));
     mark();
     return { element: ul, key: (e) => {

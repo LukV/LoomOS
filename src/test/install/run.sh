@@ -71,6 +71,11 @@ loom k16 'printf "%s\n" "Call me Rosa." "Hello there." know leave | loom' >"$out
 grep -q "Hello" "$out/terminal.log" && grep -q "You said: Hello there" "$out/terminal.log" && grep -q 'you are Rosa' "$out/terminal.log"; ok $? "loom is on the path, she greets, answers and keeps the name"
 is "$(in_ k16 sh -c 'grep -cm1 Rosa /home/loom/world/names.json')" 1 "the name is in her world"
 in_ k16 sh -c '! grep -rqi "rosa\|hello there" /home/loom/.local/state'; ok $? "the logs hold no name and nothing that was said (W3)"
+login k16; wait_for k16 60 'pgrep -u loom -f type=renderer'; sleep 6
+loom k16 'printf "%s\n" "I have been rushing all day." "Make it, please." | loom' >"$out/made.log"; sleep 9
+picture k16 installed-app; loom k16 'loom apps' | grep -q '(breathing)' && grep -q 'on the screen: Breathing' "$out/made.log"; ok $? "asked for in the terminal, checked out of sight, and open on the screen of the installed system"
+in_ k16 sh -c 'cat /home/loom/.local/state/loomos/session.log' >"$out/session.log"; ! grep -qi 'rosa\|rushing' "$out/session.log"; ok $? "the log of the light holds nothing that was said"
+logout k16
 loom k16 'loom stop' >/dev/null; world() { in_ "$1" sh -c 'cd /home/loom/world && find . -type f -exec sha256sum {} + | sort'; }; world k16 >"$work/world"
 
 echo "== K16: update and uninstall. K19: step back"

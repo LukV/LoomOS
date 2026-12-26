@@ -56,10 +56,10 @@ const picture = async (name) => { if (process.env.PICTURES) { await wait(600); f
     assert.deepEqual(said.filter((m) => m.type === 'say'), []);
     await wait(4500); await picture('no-wifi');
   });
-  await check('a key brings the question back, with the networks, seven at a time', async () => {
+  await check('a key brings the question back, with the networks, five at a time', async () => {
     wifi.gone = false; press('Escape'); press('a');
     await until(async () => (await list()).length, 'the list');
-    assert.deepEqual(await list(), ['Cafe', 'Attic', 'Neighbour 1', 'Neighbour 2', 'Neighbour 3', 'Neighbour 4', 'Neighbour 5']);
+    assert.deepEqual(await list(), ['Cafe', 'Attic', 'Neighbour 1', 'Neighbour 2', 'Neighbour 3']);
     press('Up'); await until(async () => (await list()).at(-1) === 'Neighbour 12', 'the end of the list');
     press('Down'); await until(async () => (await list())[0] === 'Cafe', 'the start');
     await picture('networks');
