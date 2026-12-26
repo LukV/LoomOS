@@ -4,8 +4,8 @@
 set -uo pipefail
 stick=/run/loomos/stick; key=$stick/loomos/world.key; kept=/var/lib/loomos/kept; umask 077
 say() { echo "$*" >/dev/tty1; }
-lost() { echo "loomos-world: $1" >&2; echo lost >/run/loomos/world; chmod 644 /run/loomos/world; exit 0; }
 writable() { mount -o remount,"$1" $stick; }
+lost() { echo "loomos-world: $1" >&2; writable ro; echo lost >/run/loomos/world; chmod 644 /run/loomos/world; exit 0; }
 
 boot=$(findmnt -no SOURCE $stick); disk=/dev/$(lsblk -no PKNAME "$boot" | head -1)
 [ -b "$disk" ] || lost "no disk under $boot"
@@ -37,20 +37,27 @@ if [ -z "$world" ]; then
   # A random key needs no slow stretching. A passphrase gets it later.
   cryptsetup luksFormat -q --type luks2 --pbkdf pbkdf2 --pbkdf-force-iterations 1000 --key-file $key "$world" || lost "it cannot be encrypted"
   cryptsetup open --key-file $key "$world" world || lost "it does not open"
+  # The name comes last, so everything before it has to be on the stick by then.
   mkfs.ext4 -q -m 0 -L loomos-world /dev/mapper/world || lost "it cannot be formatted"
+  sync
   sfdisk -q --no-reread --no-tell-kernel --part-label "$disk" "$(cat "/sys/class/block/${world##*/}/partition")" loomos-world || lost "it cannot be named"
   sync; writable ro
-elif [ -f $key ]; then
-  cryptsetup open --key-file $key "$world" world || lost "the key does not fit"
+elif [ -f $key ] && cryptsetup open --key-file $key "$world" world; then :
+elif ! cryptsetup isLuks "$world"; then lost "her world is damaged"
+elif [ -f $key ] && ! cryptsetup luksDump "$world" | grep -q argon2id; then lost "the key does not fit"
 else
   say; say "  Her world is locked. Type your passphrase and press Enter."
   until printf '\033[?25h  > ' >/dev/tty1; IFS= read -rs words </dev/tty1 && printf %s "$words" | cryptsetup open --key-file - "$world" world; do say; say "  That was not it. Try again."; done
   words=; say
+  # The power went while the passphrase was being set: the key was replaced already, and what is left of it goes now.
+  if [ -f $key ]; then writable rw && rm -f $key; sync; writable ro; fi
 fi
-fsck.ext4 -p /dev/mapper/world >/dev/null; [ $? -lt 4 ] || lost "her world is damaged"
+fsck.ext4 -p /dev/mapper/world >/dev/null
+# What cannot be mended by itself is mended anyway: she says which files are missing (W7), and that is better than having no world.
+if [ $? -ge 4 ]; then fsck.ext4 -y /dev/mapper/world >/dev/null; [ $? -lt 4 ] || lost "her world is damaged"; fi
 mkdir -p $kept
 mount -o noatime,nosuid,nodev /dev/mapper/world $kept || lost "it cannot be mounted"
-if [ ! -d $kept/home ]; then rm -rf /var/lib/loomos/kept/new; cp -a /home/loom $kept/new && mv $kept/new $kept/home; fi
+if [ ! -d $kept/home ]; then rm -rf /var/lib/loomos/kept/new; cp -a /home/loom $kept/new && sync -f $kept && mv $kept/new $kept/home; fi
 mkdir -p $kept/wifi
 mount --bind $kept/home /home/loom
 mount --bind $kept/wifi /etc/NetworkManager/system-connections

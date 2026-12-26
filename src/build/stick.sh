@@ -119,7 +119,8 @@ search --no-floppy --fs-uuid --set=root $uuid
 set timeout_style=hidden
 set timeout=1
 set default=0
-set common="boot=loomos loomos.stick=$uuid systemd.gpt_auto=0 noresume quiet loglevel=3 vt.global_cursor_default=0"
+# gpt: the first start makes her partition. When the power goes just then, the table at the front is half written and Linux reads the copy at the end.
+set common="boot=loomos loomos.stick=$uuid systemd.gpt_auto=0 gpt noresume quiet loglevel=3 vt.global_cursor_default=0"
 menuentry "LoomOS" {
   linux /loomos/vmlinuz \$common
   initrd /loomos/initrd
