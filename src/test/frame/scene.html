@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Stand-in for her light</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;cursor:none}canvas{width:100%;height:100%;display:block}</style><canvas></canvas><script>
+// Only for tests: the room and the thirty lines of the reference, with the curl, so that pictures show an app as it will be.
+let hour = 12, beats = 0, worst = 0, last = performance.now(), ring = 0, form = 'line', from = 0.5, size = 0.5, goal = 0.5, began = 0, takes = 1, frozen = false;
+const shape = (v) => { from = size; goal = v.size; began = performance.now(); takes = v.seconds * 1000 + 1; form = v.form; frozen = false; };
+const freeze = () => { from = goal = size; frozen = true; };
+const release = () => { freeze(); frozen = false; form = 'line'; };
+const DAY = [[6,[214,176,158],[186,132,114],0],[12,[204,156,136],[172,110,92],0],[17,[188,126,106],[146,82,68],.1],[20,[112,58,50],[70,32,32],.8],[22.5,[52,18,18],[24,9,12],1],[24,[30,11,12],[12,5,8],1]];
+const REST = [[255,250,238],[255,232,206],[255,214,190]], EMBER = [[255,190,130],[255,140,110],[255,120,130]];
+const mix = (a, b, f) => a + (b - a) * f, mix3 = (a, b, f) => a.map((v, i) => mix(v, b[i], f)), css = (c, a = 1) => `rgba(${c.map(Math.round)},${a})`;
+const smooth = (t) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+const S = Array.from({ length: 30 }, (_, j) => { const r = (n) => { const v = Math.sin((j + 1) * n) * 43758.5453; return v - Math.floor(v); }; return { p: r(12.99) * 6.283, k: 1.1 + r(78.23) * 2.1, v: (.25 + r(39.42) * .55) * (j % 2 ? 1 : -1), s: .25 + .75 * r(93.99), h: r(27.17), w: .8 + r(53.7) * 1.1 }; });
+const c = document.querySelector('canvas'), g = c.getContext('2d', { alpha: false });
+(function frame() {
+  const n = performance.now(), dt = Math.min(.05, (n - last) / 1000), t = n / 1000; worst = Math.max(worst, n - last); last = n; beats++;
+  const W = c.width = innerWidth, H = c.height = innerHeight;
+  if (!frozen) { size = mix(from, goal, smooth((n - began) / takes)); ring = Math.min(1, Math.max(0, ring + dt * (form === 'circle' ? .6 : -.6))); }
+  let i = 0; while (i < DAY.length - 2 && hour > DAY[i + 1][0]) i++;
+  const a = DAY[i], b = DAY[i + 1], f = Math.min(1, Math.max(0, (hour - a[0]) / (b[0] - a[0]))), dark = mix(a[3], b[3], f);
+  const G = g.createRadialGradient(W * .3, -H * .1, 0, W * .3, -H * .1, Math.hypot(W, H) * 1.1);
+  G.addColorStop(0, css(mix3(a[1], b[1], f))); G.addColorStop(1, css(mix3(a[2], b[2], f))); g.fillStyle = G; g.fillRect(0, 0, W, H);
+  const m = smooth(ring), R = H * (.1 + .28 * size), span = mix(W, 6.2832 * R, smooth(m * 1.15)), th = 6.2832 * m;
+  for (const o of S) {
+    const col = mix3(REST[Math.floor(o.h * 3)], EMBER[Math.floor(o.h * 3)], dark);
+    g.strokeStyle = css(col, mix(.34, .2, dark) + .08 * m); g.lineWidth = o.w * .72; g.beginPath();
+    for (let i = 0; i <= 150; i++) {
+      const u = i / 150 - .5, x = u * 2, an = th * u, tie = mix(1 - Math.abs(x) ** 5, 1, m);
+      const v = Math.sin(o.p + (i / 150) * mix(o.k, Math.round(o.k), m) * 6.283 + t * o.v * 1.1) * o.s * H * tie * mix(.013, .02, m);
+      const px = W / 2 + (th > .001 ? Math.sin(an) / th * span : u * span), sway = (1 - m) * H * tie * .006 * Math.sin(x * 2.1 + t * .42);
+      const py = H / 2 + sway + (th > .001 ? -(1 - Math.cos(an)) / th * span + span / 6.2832 * m : 0);
+      g.lineTo(px + Math.sin(an) * v, py + Math.cos(an) * v);
+    }
+    g.stroke();
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
