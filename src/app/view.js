@@ -1,17 +1,23 @@
 'use strict';
 // The text view: shows what the terminal program writes and gives it what is typed. It knows no commands itself.
 const log = document.getElementById('log'), line = document.getElementById('line');
-const MOST = 3000;      // pieces of text kept on the screen
+const MOST = 600;       // pieces of text kept on the screen. More made this page grow to 260 MB in a long day
 const before = [];      // lines typed earlier, for the arrow keys
-let colour = '', at = 0;
+let colour = '', at = 0, going = null;
 
 function add(text, tint) {
-  const span = document.createElement('span');
-  span.textContent = text;
-  if (tint) span.style.color = tint;
-  log.append(span);
-  while (log.childElementCount > MOST) log.firstChild.remove();
-  log.scrollTop = log.scrollHeight;
+  const last = log.lastChild;
+  // Words that come one by one and look the same are one piece, a line long.
+  if (last && last.tint === tint && !last.textContent.endsWith('\n')) last.firstChild.appendData(text);
+  else {
+    const span = document.createElement('span');
+    span.textContent = text; span.tint = tint;
+    if (tint) span.style.color = tint;
+    log.append(span);
+    while (log.childElementCount > MOST) log.firstChild.remove();
+  }
+  // Once for all that comes together. By a timer and not by a frame, because a hidden page draws none.
+  going ??= setTimeout(() => { going = null; log.scrollTop = log.scrollHeight; }, 30);
 }
 window.loom.on('text', (given) => {
   if (given === null) { log.replaceChildren(); colour = ''; line.type = 'text'; return; }   // the conversation is over
