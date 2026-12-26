@@ -52,6 +52,13 @@ K6, K23 and K25 need a computer with an ordinary connection. If there is none, t
 - **K14** Change and put back, ten times. The earlier version returns byte for byte, and all data is still there.
 - **K15** Ten apps with a planted fault, such as wrong timing or a pause that does not pause. The second agent finds at least eight.
 
+## Look
+
+- **K26** Pictures of LoomOS beside the reference in Clay with Light, at the same moment and size: at rest, you speaking,
+  her speaking and the circle, each at 12:00, 17:00, 20:00 and 23:00. A separate agent looks at both and names every
+  difference. In the reference, `seek(moment, seconds, hour, 'light')` jumps to a moment.
+- **K27** A recording of the curl, there and back, shows no jump between frames. It runs while an app is being made and checked.
+
 ## Machine
 
 - **K16** The candidate is one tar file. As a normal user you unpack it, run its install script with sudo, log out, and log in as
