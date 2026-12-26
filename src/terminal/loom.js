@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 'use strict';
 // The terminal: the same conversation in text, and what she keeps in full (C21 to C24).
+const os = require('node:os');
+const path = require('node:path');
 const readline = require('node:readline');
 const { connect } = require('../core/client.js');
 
@@ -19,7 +21,9 @@ const HELP = `Type to talk to her. These lines are for LoomOS itself:
   voice <id>              use a voice you already have ("voice none" to stop)
   key                     give the key for the AI service. It is never shown again
   status                  how the system is, and what was sent
-  pack, unpack, wake      move to another computer
+  pack [file]             put her world in one file, locked with a passphrase
+  unpack <file>           bring her here from such a file
+  wake                    start her here again after she moved
   leave                   end the conversation
   stop                    stop LoomOS in the background
   help                    this
@@ -46,16 +50,20 @@ function print(s) {
 const note = (s) => print(grey(safe(s)));
 const her = (s) => print(`${amber(safe(s))}\n`);
 
-function question(text, { hidden = false } = {}) {
+// `exact` keeps spaces at the ends, because they count in a passphrase.
+function question(text, { hidden = false, exact = false } = {}) {
+  const taken = (line) => (exact ? line || '' : (line || '').trim());
   note(text);
-  if (lines.length) return Promise.resolve((lines.shift() || '').trim());   // a script typed ahead
+  if (lines.length) return Promise.resolve(taken(lines.shift()));   // a script typed ahead
   return new Promise((ok) => {
-    askedFor = (line) => { askedFor = null; hushed = false; ok(line.trim()); };
+    askedFor = (line) => { askedFor = null; hushed = false; ok(taken(line)); };
     hushed = hidden;
     if (hidden && process.stdin.isTTY) rl._writeToOutput = () => {};   // nothing that is typed appears
   }).finally(() => { delete rl._writeToOutput; if (hidden) process.stdout.write('\n'); });
 }
 const yes = async (text) => /^(y|yes|j|ja)$/i.test(await question(`${text} (yes or no)`));
+// As a person writes it: from here, or from their home folder.
+const place = (name) => path.resolve(name.replace(/^~(?=\/|$)/, os.homedir()));
 const size = (n) => (n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed(1)} KB`);
 const when = (iso) => (iso ? iso.slice(0, 16).replace('T', ' ') : '');
 
@@ -68,7 +76,7 @@ const COMMANDS = [
     note(items.map((it, i) => `${String(i + 1).padStart(3)}  ${it.label}: ${it.value}\n     ${it.from}${it.forget ? '' : '. Not something to forget'}`).join('\n'));
     note(`\nThe files themselves (show <file>):\n${files.map((f) => `     ${f.path}  ${size(f.bytes)}`).join('\n')}`);
   }],
-  [/^show (\S+[./]\S+)$/i, async ([, path]) => note((await core.ask('file', { path })).text)],
+  [/^show (\S+[./]\S+)$/i, async ([, name]) => note((await core.ask('file', { path: name })).text)],
   [/^forget (\d+)$/i, async ([, n]) => {
     if (!listed.length) listed = (await core.ask('know')).items;
     const it = listed[n - 1];
@@ -116,19 +124,25 @@ const COMMANDS = [
       s.system.internet === null ? 'Internet: not known.' : `Internet: ${s.system.internet ? 'yes' : 'no'}.`,
       `Sent since LoomOS started: ${s.sent.requests} times, ${size(s.sent.bytes)}${s.sent.last ? `, last to ${s.sent.last.to}: ${s.sent.last.what}` : ''}.`].join('\n'));
   }],
-  [/^pack(?: (\S.*))?$/i, async ([, file]) => {
-    file = require('node:path').resolve(file || 'her.loom');
-    const passphrase = await question('Choose a passphrase. Without it the file can never be opened.', { hidden: true });
-    if (passphrase !== await question('Once more.', { hidden: true })) return note('Those were not the same. Nothing was packed.');
+  [/^pack(?: (\S.*))?$/i, async ([, name]) => {
+    const file = place(name || 'her.loom');
+    const passphrase = await question('Choose a passphrase of at least 8 characters. Without it the file can never be opened, not even by me.', { hidden: true, exact: true });
+    if (!passphrase) return note('Nothing was packed.');
+    if (passphrase !== await question('Once more.', { hidden: true, exact: true })) return note('Those were not the same. Nothing was packed.');
+    note('Packing, and opening it again to check. This takes a few seconds.');
     const r = await core.ask('pack', { file, passphrase });
-    note(`Packed and checked: ${r.file}, ${size(r.bytes)}.`);
-    if (!await yes('Is she leaving this computer?')) return note('Then the file is a backup.');
+    note(`Packed and checked: ${r.file}, ${size(r.bytes)}. The key for the AI service is not in it: you type that again on the other computer.`);
+    if (!await yes('Is she leaving this computer?')) return note('Then the file is a backup, and she stays.');
     await core.ask('sleep');
   }],
-  [/^unpack (\S.*)$/i, async ([, file]) => {
-    const passphrase = await question('The passphrase of that file.', { hidden: true });
-    await core.ask('unpack', { file: require('node:path').resolve(file), passphrase });
+  [/^unpack (\S.*)$/i, async ([, name]) => {
+    if ((await core.ask('status')).world === 'asleep' && !await yes('She has moved away from here, and the world that stayed behind sleeps. Unpacking replaces it for good. Go on?')) return note('Nothing changed.');
+    const passphrase = await question('The passphrase of that file.', { hidden: true, exact: true });
+    await core.ask('unpack', { file: place(name), passphrase });
     note('Everything is in place.');
+    const now = await core.ask('status');
+    if (now.world === 'asleep') return note('She was asleep when this was packed. Type wake to start her here.');
+    if (!now.key) note('This computer needs its own key for the AI service. Type key to give one.');
     await core.ask('begin');
   }],
   [/^wake$/i, async () => {
@@ -203,7 +217,7 @@ async function main() {
   if (process.stdin.isTTY) process.stdin.on('keypress', () => { if (!askedFor && rl.line) core.ask('stir').catch(() => {}); });
   note('help shows what you can type. What you say goes to OpenAI, and each time is shown here.');
   for (const t of core.welcome.turns) if (t.who === 'you') print(cool(`  ${safe(t.text)}`)); else her(t.text);
-  await core.ask('begin').catch((err) => note(err.message));   // she greets first
+  await core.ask('begin').catch((err) => note(err.code === 'asleep' ? `${err.message} Type wake to start her here again, or unpack <file>.` : err.message));   // she greets first
   while (true) {
     if (!lines.length) await new Promise((ok) => { wakeUp = ok; });
     const line = lines.shift();

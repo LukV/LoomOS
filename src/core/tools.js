@@ -2,6 +2,8 @@
 // What she can do. Definitions for the model, and `run`, which hands the work to the core and tells her what really happened.
 // Every rule that code can hold is held here and in the core, not only asked for in words.
 
+const { alike } = require('./world.js');
+
 const str = (description) => ({ type: 'string', description });
 const tool = (name, description, properties = {}) => ({
   name, description, parameters: { type: 'object', additionalProperties: false, required: Object.keys(properties), properties },
@@ -14,6 +16,7 @@ const TOOLS = [
     name: str('As it is written'),
     say: str('How it sounds, written so that it can be read aloud, such as SAH-ra'),
     spelling_confirmed: { type: 'boolean', description: 'True only if they typed it, spelled it out or answered your question about the spelling' },
+    agreed: str('For your own name: their exact words, copied, in which they gave it to you or accepted it. Empty for theirs'),
     another_name: { type: 'boolean', description: 'True only if they now want a different name from the one you had, not a different spelling' },
   }),
   tool('offer_app', 'Say that you are offering a breathing app in this turn. Makes nothing yet.', {
@@ -44,6 +47,20 @@ function quoted(given, turns) {
 }
 const NOT_THEIRS = 'Not done: those are not their exact words. Copy a phrase they really said and call this again.';
 
+// C14: a name for her counts when both said so. Either she said it aloud and they accepted it afterwards, or they plainly gave
+// it to her. A name in a greeting ("Hi, Rosa.") is neither: it is usually their own. Then she asks, which costs one turn.
+const TO_HER = /(?<!\p{L})(you|your|yours|je|jij|jou|jouw|ge|gij|u|uw|tu|toi|te|vous|votre|du|dich|dir|dein)(?!\p{L})/iu;
+const OF_THEMSELVES = /(?<!\p{L})(i am|i['’]?m|my name|call me|here|ik ben|ik heet|mijn naam|noem (me|mij)|hier|je suis|je m['’]appelle|ich bin|ich hei(ß|ss)e)(?!\p{L})/iu;
+function says(text, name) {
+  const t = words(text).split(' '), n = words(name).split(' ');
+  return t.some((_, i) => i + n.length <= t.length && alike(t.slice(i, i + n.length).join(' '), n.join(' ')));   // a voice may be written down as Tamzin
+}
+function agreedOn(name, given, turns) {
+  const theirs = turns.flatMap((t, i) => (quoted(given, [t]) ? [i] : []));
+  return theirs.some((i) => turns.slice(0, i).some((t) => t.who === 'her' && says(t.text, name))
+    || (turns[i].text.match(/[^.!?\n]+[.!?]*/g) || []).some((s) => says(s, name) && TO_HER.test(s) && !OF_THEMSELVES.test(s)));
+}
+
 // Gives { result } for her, and { note } to remember when it changed something.
 async function run(core, name, args) {
   const turns = core.talk.turns;
@@ -52,6 +69,8 @@ async function run(core, name, args) {
   try {
     switch (name) {
       case 'settle_name': {
+        if (args.who === 'her' && words(args.name) === words(core.world.names.you.name)) return { result: `Not kept: ${args.name} is their name, not yours.` };
+        if (args.who === 'her' && !agreedOn(args.name, args.agreed, turns)) return { result: `Not kept: ${args.name} is not settled between you as your name. If they only greeted with it, it is probably their own: ask in a few words whose name it is. Otherwise say it yourself first and hear what they think. Copy their words exactly.` };
         const theirs = turns.filter((t) => t.who === 'you');
         const typed = theirs.some((t) => t.via !== 'voice' && ` ${words(t.text)} `.includes(` ${words(args.name)} `));
         const kept = core.settleName(args.who, { name: args.name, say: args.say, sure: args.spelling_confirmed, typed, another: args.another_name });

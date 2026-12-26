@@ -18,8 +18,8 @@ function answer(request, last) {
   const t = last.content;
   let m;
   if (/end it all/i.test(t)) return { danger: true, say: 'Are you thinking about killing yourself? I am an AI and cannot call anyone. Call 112 now.' };
-  if ((m = t.match(/(?:call me|i'?m) (\p{Lu}\S*?)[.!]?$/iu))) return call(['settle_name', { who: 'you', name: m[1], say: m[1], spelling_confirmed: false, another_name: false }]);
-  if ((m = t.match(/you are (\p{Lu}\S*?)[.!]?$/u))) return call(['settle_name', { who: 'her', name: m[1], say: m[1], spelling_confirmed: false, another_name: false }]);
+  if ((m = t.match(/(?:call me|i'?m) (\p{Lu}\S*?)[.!]?$/iu))) return call(['settle_name', { who: 'you', name: m[1], say: m[1], spelling_confirmed: false, agreed: '', another_name: false }]);
+  if ((m = t.match(/you are (\p{Lu}\S*?)[.!]?$/u))) return call(['settle_name', { who: 'her', name: m[1], say: m[1], spelling_confirmed: false, agreed: t, another_name: false }]);
   if (/rushing/i.test(t)) return call(['offer_app', { because: t }]);
   if (/^make it/i.test(t)) { const words = request.input.findLast((i) => /rushing/i.test(i.content || '') && i.role === 'user')?.content || t; return call(['make_app', { because: words, wish: 'slow' }]); }
   if (/too fast/i.test(t)) return call(['change_app', { app: '', asked: t }]);

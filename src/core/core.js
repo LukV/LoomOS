@@ -312,11 +312,14 @@ class Core {
   async pack({ file, passphrase }) {
     this.usable();
     this.apps.flush();
-    return this.undisturbed(() => this.packer.pack({ dir: this.dir, file, passphrase }));
+    const done = await this.undisturbed(() => this.packer.pack({ dir: this.dir, file, passphrase }));
+    this.packed = this.packer.fingerprint(this.dir);
+    return done;
   }
   async unpack({ file, passphrase }) {
     if (this.world && this.world.world.state === 'awake' && !this.world.isEmpty) refuse('awake', 'Someone lives here already. I do not replace a world that is awake.');
     if (this.refusal) refuse(this.refusal.code, this.refusal.text);
+    this.apps?.flush();   // nothing of the old world may land in the new one
     await this.undisturbed(() => this.packer.unpack({ file, dir: this.dir, passphrase }));
     this.leave();
     this.load();
@@ -328,7 +331,16 @@ class Core {
     this.busy = true;
     try { return await work(); } finally { this.busy = false; }
   }
-  sleep() { this.usable(); this.leave(); this.world.setState('asleep'); this.emit('world', { state: 'asleep' }); }
+  sleep() {
+    this.usable();
+    this.apps.flush();
+    // Whatever changed since then would stay behind without anyone knowing.
+    if (this.packed && this.packer.fingerprint(this.dir) !== this.packed) refuse('changed', 'Something changed after I was packed. Pack me again first, so that nothing stays behind.');
+    this.packed = null;
+    this.leave();
+    this.world.setState('asleep');
+    this.emit('world', { state: 'asleep' });
+  }
   wake(sure) {
     this.usable();
     if (this.world.world.state === 'awake') return { awake: true };
