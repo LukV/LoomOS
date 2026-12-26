@@ -7,7 +7,7 @@
   // A password that is still being typed when its field goes away (the internet came back by itself, or something else is
   // asked) must not go on in the next field, where it would be shown and sent to her. So keys are dropped until there is a pause.
   const PAUSE = 1500;
-  function cut() { if (open?.secret && performance.now() - secretAt < PAUSE) holding = true; open?.done(null); }
+  function cut() { if (open?.secret && performance.now() - secretAt < PAUSE) holding = true; if (open?.secret) box.querySelector('input').value = ''; open?.done(null); }
   function held() {
     if (holding && performance.now() - secretAt >= PAUSE) holding = false;
     if (holding) secretAt = performance.now();

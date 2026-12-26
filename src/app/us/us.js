@@ -39,16 +39,17 @@ function readable(room, [left, right]) {
 function draw() {
   if (!look) return;
   const now = new Date(), hour = fixedHour ?? now.getHours() + now.getMinutes() / 60;
+  const s = document.documentElement.style;
+  s.setProperty('--face', look.type.family);
+  s.setProperty('--weight', look.type.weight);
+  s.setProperty('--size', `${Math.max(16, look.type.size * 0.82)}px`);     // first, because it decides how wide the column is
   const room = roomAt(look.room.day, hour), column = [$('know').offsetLeft - 24, $('know').offsetLeft + $('know').offsetWidth + 24];
-  const { text, shade, strength, middle } = readable(room, column), s = document.documentElement.style;
+  const { text, shade, strength, middle } = readable(room, column);
   s.setProperty('--text', css(text));
   s.setProperty('--quiet', css(mix(text, middle, 0.06)));
   s.setProperty('--thin', css(text, 0.3));
   s.setProperty('--touch', css(text, 0.12));
   s.setProperty('--back', css(middle));
-  s.setProperty('--face', look.type.family);
-  s.setProperty('--weight', look.type.weight);
-  s.setProperty('--size', `${Math.max(16, look.type.size * 0.82)}px`);
 
   const cv = $('room'), d = devicePixelRatio || 1, W = cv.width = Math.round(innerWidth * d), H = cv.height = Math.round(innerHeight * d);
   if (!W || !H) return;
