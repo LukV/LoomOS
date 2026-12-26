@@ -1,0 +1,8 @@
+# In /etc/systemd/user, never enabled: it only runs for someone who starts LoomOS, and ends when they log out.
+[Unit]
+Description=The core of LoomOS
+
+[Service]
+ExecStart=/opt/loomos/bin/loomos core
+Restart=on-failure
+RestartSec=1

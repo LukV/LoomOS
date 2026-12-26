@@ -1,0 +1,14 @@
+[Unit]
+Description=Her world on this stick
+RequiresMountsFor=/home /var/lib
+After=systemd-udevd.service systemd-udev-settle.service local-fs.target
+Before=NetworkManager.service systemd-user-sessions.service loomos-stick.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/loomos-world
+TimeoutStartSec=infinity
+
+[Install]
+WantedBy=multi-user.target

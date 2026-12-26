@@ -1,0 +1,28 @@
+# There is no login screen on the stick: it starts with her. Leaving her turns the computer off.
+[Unit]
+Description=LoomOS
+After=loomos-world.service systemd-user-sessions.service systemd-logind.service dbus.service
+Requires=loomos-world.service
+Conflicts=getty@tty1.service
+SuccessAction=poweroff
+StartLimitIntervalSec=0
+
+[Service]
+User=loom
+PAMName=login
+WorkingDirectory=/home/loom
+UtmpIdentifier=tty1
+UtmpMode=user
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+StandardInput=tty-force
+StandardOutput=tty
+StandardError=journal
+Environment=TERM=linux
+ExecStart=/opt/loomos/bin/loomos session
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

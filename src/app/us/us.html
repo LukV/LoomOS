@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="viewport" content="width=device-width">
+<title>What I know about you, and settings</title>
+<link rel="stylesheet" href="../fonts/jost.css">
+<link rel="stylesheet" href="us.css">
+</head>
+<body>
+<canvas id="room" aria-hidden="true"></canvas>
+<main id="page" tabindex="-1">
+  <h1>What I know about you</h1>
+  <p class="lead">This is everything I keep. If it is not here, I don’t have it.</p>
+  <ul id="know"></ul>
+  <details id="files"><summary>The files themselves</summary><div id="list"></div></details>
+  <h2>How I am</h2>
+  <ul id="how"></ul>
+  <h2>This computer</h2>
+  <ul id="computer"></ul>
+</main>
+<p id="note" role="status"></p>
+<script src="../room.js"></script>
+<script src="us.js"></script>
+</body>
+</html>

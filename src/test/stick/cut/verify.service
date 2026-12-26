@@ -1,0 +1,7 @@
+[Unit]
+After=systemd-user-sessions.service systemd-logind.service
+[Service]
+StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=infinity
+ExecStart=/bin/bash /cut/verify.sh

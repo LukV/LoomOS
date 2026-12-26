@@ -1,0 +1,52 @@
+#!/bin/sh
+# What you log in to. Cage shows one program full screen and nothing else; when that ends, so does the session.
+# When the light fails twice in a row, she is still there in text.
+dir=$(dirname "$(dirname "$(readlink -f "$0")")")
+run=${XDG_RUNTIME_DIR:-/tmp}
+state=${XDG_STATE_HOME:-$HOME/.local/state}/loomos
+umask 077
+mkdir -p "$state"
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=LoomOS
+export LOOMOS_LAUNCHER="${LOOMOS_ROOT:-/opt/loomos}/bin/loomos"
+# Use the keyboard layout chosen for this computer (cage would assume US).
+if [ -r /etc/default/keyboard ]; then
+  . /etc/default/keyboard
+  export XKB_DEFAULT_LAYOUT="${XKBLAYOUT:-us}" XKB_DEFAULT_VARIANT="${XKBVARIANT:-}"
+fi
+# This user has no desktop to set the volume with, so start at an audible level.
+(sleep 2; wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume @DEFAULT_AUDIO_SINK@ 0.8) >/dev/null 2>&1 &
+
+# W3: a page can print anything, also what was said. Only lines whose form is known to be about the machine are kept.
+log() { grep -aE --line-buffered '^\[(shell|session)\] |^[0-9:.]+ \[(ERROR|INFO)\]|^\[[0-9:/.]+:(ERROR|FATAL):' | grep -avE --line-buffered 'CONSOLE|\[scene\]' >>"$state/session.log"; }
+# Runs a program in cage and gives what it ended with. Cage itself failing counts as a failure too.
+show() {
+  rm -f "$run/loomos-ended"
+  cage -s -- sh -c '"$@"; echo $? >"$0"' "$run/loomos-ended" "$@" 2>&1 | log
+  ended=$(cat "$run/loomos-ended" 2>/dev/null || echo 1)
+  return "$ended"
+}
+
+echo "[session] $(date -Is) start $(basename "$dir")" >"$state/session.log"
+words='The light did not start, twice, so this is her in text.'
+[ -d "${LOOMOS_ROOT:-/opt/loomos}/previous/app" ] && words="$words \"step back\" returns to the LoomOS before this one, without internet."
+failed=0
+# Chosen in the start menu of the stick.
+if grep -qw loomos.text /proc/cmdline; then failed=2; words='Her in text.'; fi
+while [ $failed -lt 2 ]; do
+  began=$(date +%s)
+  # The second try leaves the graphics card out of it.
+  if [ $failed = 0 ]; then show "$dir/electron/electron" --ozone-platform=wayland "$dir"
+  else WLR_RENDERER=pixman show "$dir/electron/electron" --ozone-platform=wayland --disable-gpu "$dir"; fi && exit 0
+  [ $(($(date +%s) - began)) -lt 300 ] || failed=0
+  failed=$((failed + 1))
+  echo "[session] $(date -Is) the light ended with $ended, failure $failed" >>"$state/session.log"
+done
+
+export WLR_RENDERER=pixman
+# foot rather than the bare screen, because a session started by the login screen has no text screen of its own.
+show foot --log-no-syslog -f monospace:size=14 -o colors.background=1d1210 -o colors.foreground=e8dcd0 \
+  sh -c 'printf "%s\n\n" "$1"; "$2" loom || { echo "She does not answer in text either. This is a shell. Try: loom step-back"; PATH="$HOME/.local/bin:$PATH" bash; }' - "$words" "$LOOMOS_LAUNCHER" && exit 0
+echo "[session] $(date -Is) no text window either, ended with $ended" >>"$state/session.log"
+[ -t 0 ] || exit 1
+printf '\033[?25h%s\n\n' "$words"   # with a cursor, which the stick hides while it starts
+exec "$LOOMOS_LAUNCHER" loom
