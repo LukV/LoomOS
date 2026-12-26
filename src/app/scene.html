@@ -10,6 +10,9 @@
   canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
   /* Colour, type and shade are set from the look and from what is behind them (L12). */
   #words { position: fixed; left: 50%; bottom: 9vh; transform: translateX(-50%); width: max-content; max-width: min(34em, 76vw); text-align: center; line-height: 1.4; opacity: 0; transition: opacity .5s; border-radius: 1.2em; }
+  /* An app has its own words, mostly below the middle, and Us leaves only the bottom free. */
+  .app #words { bottom: auto; top: 4vh; }
+  .us #words { bottom: 14px; }
   .awake #words.shown { opacity: 1; }        /* not while the room is still dark: its colour is not there yet */
   #words p { margin: 0; overflow-wrap: anywhere; }
   #words p + *, #words form { margin-top: .7em; }

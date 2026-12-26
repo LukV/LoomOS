@@ -6,5 +6,6 @@ contextBridge.exposeInMainWorld('loom', {
   // An error keeps its code this way. Electron would drop it.
   ask: async (type, more) => ipcRenderer.invoke('ask', type, more),
   on: (type, f) => { ipcRenderer.on(type, (_e, ...given) => f(...given)); },
+  asking: (on) => ipcRenderer.send('asking', Boolean(on)),   // while something is typed here, Escape and Tab belong to it
   type: (line) => ipcRenderer.send('type', line),       // only for the text view
 });

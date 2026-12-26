@@ -285,7 +285,7 @@ function attach({ window, core, light, sound, openUs = (options) => require('./u
   }
 
   load();
-  return { showIcons, hideIcons, open, closeCurrent, onKey, detach, now: () => ({ app: current()?.app || null, version: shown?.version ?? null, icons: Boolean(icons), opening: Boolean(opening) }) };
+  return { showIcons, hideIcons, open, closeCurrent, onKey, detach, isShelf: (contents) => contents === page, now: () => ({ app: current()?.app || null, version: shown?.version ?? null, icons: Boolean(icons), opening: Boolean(opening) }) };
 }
 
 module.exports = { attach };

@@ -30,10 +30,11 @@
 
   function ask(text, make) {
     open?.done(null);
+    window.loom.asking(true);
     clearTimeout(fading);
     return new Promise((ok) => {
       const message = line(text);
-      const mine = open = { message, done: (v) => { if (open === mine) open = null; window.removeEventListener('keydown', key, true); ok(v); } };
+      const mine = open = { message, done: (v) => { if (open === mine) { open = null; window.loom.asking(false); } window.removeEventListener('keydown', key, true); ok(v); } };
       const { element, key } = make(mine);
       box.replaceChildren(message, element);
       window.addEventListener('keydown', key, true);
@@ -68,7 +69,10 @@
     } };
   });
 
+  // Letters typed before the field had the keyboard.
+  const add = (letters) => { const i = box.querySelector('input'); if (open && i) i.value += letters; };
+
   setInterval(paint, 20_000);
   window.addEventListener('resize', paint);
-  window.Words = { show, hide, typed, chosen, setLook: (l, hour) => { look = l; hourNow = hour; paint(); }, get asking() { return Boolean(open); } };
+  window.Words = { paint, show, hide, add, typed, chosen, setLook: (l, hour) => { look = l; hourNow = hour; paint(); }, get asking() { return Boolean(open); } };
 })();

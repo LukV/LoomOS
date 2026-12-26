@@ -58,7 +58,7 @@ class Core extends EventEmitter {
 }
 // The same hour for the icons, the apps and Us.
 const atHour = (h) => ({ now: () => new Date(new Date().setHours(Math.floor(h), (h % 1) * 60)), openUs: (options) => require('./us').openUs({ ...options, hour: h }) });
-let leaving = false, scene = null, apps = null;
+let asking = false, leaving = false, scene = null, apps = null;
 // Leaving ends the conversation (C22), also when LoomOS is started again within the minute.
 app.on('before-quit', (event) => {
   if (leaving) return;
@@ -142,8 +142,15 @@ function keys(contents, event, input) {
   if (input.key === 'AudioVolumeUp' || with2 && input.key === 'ArrowUp') { done(); return louder(true); }
   if (input.key === 'AudioVolumeDown' || with2 && input.key === 'ArrowDown') { done(); return louder(false); }
   // The frame sees the keys of our page. For its own pages it listens itself.
-  if (contents === scene?.webContents && apps?.onKey(input)) done();
+  if (contents === scene?.webContents) { if (!asking && apps?.onKey(input)) done(); return; }
+  // An app gets no keys (A19), so what is typed over it is meant for her. Us and the text view have fields of their own.
+  if (apps?.isShelf(contents) && input.key.length === 1 && (input.key !== ' ' || asking) && !input.control && !input.alt && !input.meta) {
+    done();
+    scene.webContents.focus();
+    toScene('pressed', input.key);
+  }
 }
+ipcMain.on('asking', (event, on) => { if (ours(event) && event.sender === scene?.webContents) asking = on; });
 app.on('web-contents-created', (_e, contents) => { contents.on('before-input-event', (event, input) => keys(contents, event, input)); });
 
 // ---- The window

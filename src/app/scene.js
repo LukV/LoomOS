@@ -140,6 +140,7 @@ async function type(first) {
   await ask('tell', { text }).catch((err) => Words.show(err.message));
 }
 
+const over = (app) => { document.body.classList.toggle('us', app === 'us'); document.body.classList.toggle('app', Boolean(app) && app !== 'us'); Words.paint(); };
 const EVENTS = {
   say({ turn, text, kind }) {
     if (live.on && (kind === 'opening' || kind === 'silence')) return live.exchange.say({ turn, text, kind });
@@ -156,11 +157,13 @@ const EVENTS = {
     if (need) need(); else if (text) Words.show(text, { stays: true });
   },
   back() { trouble = need = null; Words.hide(); begin(); },
+  'app.opened'({ app }) { over(app); },
+  'app.closed'() { over(null); },
   icons({ show }) { light?.lift(show); },
   'voice.note': (m) => live.exchange?.note(m),
   left() { rest(); mic.left = true; Words.hide(); },
   world({ state }) { live.stop(); if (state === 'awake') { Words.hide(); begin(); } else Words.show(state === 'asleep' ? boot.stored.asleep : 'I cannot read this world.', { stays: true }); },
-  gone() { live.stop(); light?.lift(false); },
+  gone() { live.stop(); over(null); light?.lift(false); },
   here() { trouble = need = null; begin(); },
 };
 for (const [type, f] of Object.entries(EVENTS)) window.loom.on(type, f);
@@ -173,13 +176,19 @@ function wakeUp() { if (resting) { mic.left = false; begin(); } }
 window.addEventListener('pointerdown', wakeUp);
 window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey || Words.asking) return;
-  wakeUp();
-  if (need) { e.preventDefault(); return need(); }     // put away with Escape, and wanted again
-  if (e.key.length !== 1 || e.key === ' ') return;
-  e.preventDefault();
-  ask('stir').catch(() => {});
-  type(e.key);
+  if (pressed(e.key)) e.preventDefault();
 });
+// Also for a key pressed over an app or the icons, which the main process passes on: you can always type to her.
+function pressed(key) {
+  if (Words.asking) { Words.add(key); return true; }
+  wakeUp();
+  if (need) { need(); return true; }                   // put away with Escape, and wanted again
+  if (key.length !== 1 || key === ' ') return false;
+  ask('stir').catch(() => {});
+  type(key);
+  return true;
+}
+window.loom.on('pressed', pressed);
 
 // ---- Every frame
 
