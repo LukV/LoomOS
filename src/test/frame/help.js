@@ -22,6 +22,7 @@ const alive = (pid) => { // a killed process may wait to be collected; that no l
 // --- The outside world -------------------------------------------------------------------------------------------
 
 const out = { http: [], tcp: 0, udp: 0, dns: [] };
+const asked = []; // every name, to know whose packets they are
 const at = {}; // addresses of the servers
 let web, dnsSeen = false;
 async function servers() {
@@ -39,7 +40,9 @@ async function servers() {
   Object.assign(at, { HTTP: `127.0.0.1:${web.address().port}`, TURN: `127.0.0.1:${turn.address().port}`, UDP: `127.0.0.1:${udp.address().port}` });
   if (dns.getServers().join() !== '127.0.0.1') return;
   const names = dgram.createSocket('udp4').on('message', (message, from) => {
-    if (message.includes('leak')) out.dns.push(message.subarray(12).toString('latin1').replace(/[^\w-]+/g, '.'));
+    const name = message.subarray(12).toString('latin1').replace(/[^\w-]+/g, '.');
+    asked.push(name);
+    if (name.includes('leak')) out.dns.push(name);
     const answer = Buffer.from(message); answer[2] = 0x81; answer[3] = 0x83; // no such name
     names.send(answer, from.port, from.address);
   });
@@ -58,7 +61,7 @@ async function quiet() { await sleep(150); packets(); Object.assign(out, { http:
 async function silent() {
   await sleep(100);
   assert.deepEqual(out, { http: [], tcp: 0, udp: 0, dns: [] });
-  assert.deepEqual(packets(), [], 'packets on the wire');
+  assert.deepEqual(packets(), [], `packets on the wire. Names asked lately: ${asked.slice(-9).join(', ')}`);
 }
 // The same attack from an ordinary page, which is allowed everything. If nothing arrives from there, silence proves nothing.
 async function control(body, ms) {
@@ -114,7 +117,7 @@ async function open(id, body, options) {
 }
 async function result(id, body, options, ms = 5000) {
   const a = await open(id, body, options);
-  await until(() => docs.has(id) || a.log.end, ms, `a result from ${id}`);
+  await until(() => docs.get(id)?.result || a.log.end, ms, `a result from ${id}`);
   assert.equal(a.log.end, null);
   const [state, value] = docs.get(id).result;
   assert.equal(state, 'ok', value);

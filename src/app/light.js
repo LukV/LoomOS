@@ -202,7 +202,7 @@
         }
         g.strokeStyle = G; g.lineWidth = o.w;
         // The two ends of a line would meet as blunt cuts, with a seam between them. What is still open between them fills in slowly.
-        const closing = smooth((m - 0.85) / 0.1);
+        const closing = smooth((m - 0.975) / 0.02);
         if (closing === 1) path.closePath();
         else if (closing > 0) {
           g.globalAlpha = closing; g.beginPath(); g.moveTo(...last); g.lineTo(...first); g.stroke(); g.globalAlpha = 1;

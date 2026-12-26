@@ -52,7 +52,8 @@ async function runCheck({ window, html, needs, data = null, steps, speed = 1, si
       id: 'copy', html: speed === 1 ? html : inFront(html, faster(speed)), needs, window,
       // One column of pixels stays on the screen. Fully outside it, Chromium gives a page no frames to draw in.
       bounds: { x: 1 - width, y: 0, width, height },
-      style: 'html { opacity: 0 !important }',      // that column is not for the page to draw in. A user style with this word wins
+      // That column is not for the page to draw in. A user style with this word wins. The words can still be read.
+      style: '*, ::before, ::after, ::backdrop { opacity: 0 !important } html, body { background: none !important }',
       store: { get: () => report.data, set: (_id, document) => { report.data = document; } },
       light: { shape: nothing, freeze: nothing, release: nothing }, sound: { play: nothing, silence: nothing },
       onProblem: (text) => { if (report.problems.length < 20) report.problems.push(text); },

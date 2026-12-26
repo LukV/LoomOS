@@ -28,6 +28,7 @@ const LIMITS = Object.freeze({
   memory: 512 * MB, watchEvery: 100,
   blocked: 250, blockedAnyway: 1500, // ms the main process may stand still: with a busy app, and whoever is to blame
   slowFrame: 300, slowTicks: 6,     // her light is slow when two frames take this many ms; end the app after 0.6 s of that
+  copyLeaves: 800,                  // ms that the work of a copy may still hold her light after it was ended
   freed: 500,                       // ms without two frames after the app has gone, before the graphics start again
   frames: 8,                        // pages inside its page. Each costs the main process 10 ms or more
   hangs: 20,                        // looks (of watchEvery) without an answer from its page: 2 s
@@ -154,7 +155,9 @@ function unguardApp(pid) {
 
 // All pages are drawn by one graphics process, so a page that is heavy to draw slows her light too.
 // Answers true once that has lasted. Says nothing when her light was already slow or is not on screen.
-function lightWatch(window) {
+// While a copy runs out of sight (app/check.js) it is the first to be suspected, and the app in use gets a fresh start after it.
+let copies = 0, copyGone = -Infinity;
+function lightWatch(window, isCopy) {
   let since = 0, slow = 0, usable = false;
   const twoFrames = 'new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1))))';
   const probe = () => {
@@ -170,6 +173,7 @@ function lightWatch(window) {
   const tick = () => {
     if (window.isDestroyed() || !window.isVisible() || window.isMinimized()) { slow = 0; return false; }
     if (!since) probe();
+    else if (!isCopy && (copies || performance.now() - copyGone < LIMITS.copyLeaves)) slow = 0;
     else if (slowFor() > LIMITS.slowFrame) slow += 1;
     return slow >= LIMITS.slowTicks;
   };
@@ -207,6 +211,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
       nodeIntegrationInSubFrames: true, // gives no Node here: it runs the preload script in frames inside the app too
       sandbox: true, contextIsolation: true, nodeIntegration: false,
       devTools: false, spellcheck: false, disableDialogs: true,
+      focusOnNavigation: false,    // the keyboard is never for an app (A19), and a copy that loads would swallow what is being typed
       webgl: false,                // an endless shader would stop the graphics process she draws with
       backgroundThrottling: false, // its timing must not depend on what is in front
     },
@@ -214,7 +219,9 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   view.setBackgroundColor('#00000000'); // A20
   const wc = view.webContents;
   let state = 'loading'; // loading, ready, running, paused, stopped, closed
-  const watch = window && lightWatch(window);
+  const isCopy = Boolean(seen.ask);
+  const watch = window && lightWatch(window, isCopy);
+  if (isCopy) copies += 1;
   let pid = 0, watchTimer, loadTimer, goodbyeTimer, failReady, closed;
   const whenClosed = new Promise((resolve) => { closed = resolve; });
 
@@ -230,6 +237,7 @@ function openApp({ id, html, needs, style = '', store, light, sound, window, bou
   function close(reason = 'closed') {
     if (state === 'closed') return;
     const last = state;
+    if (isCopy) { copies -= 1; copyGone = performance.now(); }
     if (pid && !guard.shared.includes(pid, 1)) reason = 'kept LoomOS from its work';
     state = 'closed';
     clearInterval(watchTimer); clearTimeout(loadTimer); clearTimeout(goodbyeTimer);
