@@ -4,7 +4,7 @@
 #   test/install/wrong.sh <folder for pictures and logs> [git revision of 0.3.0]      needs root, Docker and dist/loomos-*.tar.gz
 set -uo pipefail
 here="$(cd "$(dirname "$0")" && pwd)"; src="$(cd "$here/../.." && pwd)"
-out="$(mkdir -p "${1:?where to put the logs}" && cd "$1" && pwd)"; old="${2:-ca88a0c}"
+out="$(mkdir -p "${1:?where to put the logs}" && cd "$1" && pwd)" || exit 1; old="${2:-ca88a0c}"
 tar="$(ls "$src"/../dist/loomos-*.tar.gz | tail -1)"; work="$(mktemp -d)"; good=0; bad=0; boxes=()
 [ -z "${KEEP:-}" ] || boxes=(none)
 trap '[ -n "${KEEP:-}" ] || docker rm -f "${boxes[@]}" >/dev/null 2>&1; docker rmi loomos-wrong >/dev/null 2>&1; rm -rf "${work:?}"' EXIT
@@ -45,7 +45,8 @@ for i in $(seq 12); do in_ wrong2 rm -rf /opt/loomos; install wrong2 "timeout -s
 install wrong2 >"$out/after-kills.log" 2>&1; ok $? "after 16 kills at different moments it installs"
 in_ wrong2 sh -c '[ -z "$(ls -d /opt/loomos/.new* 2>/dev/null)" ] && [ "$(ls /opt/loomos/versions | wc -l)" = 1 ]'; ok $? "and nothing of those is left"
 in_ wrong2 rm -rf /opt/loomos
-install wrong2 >"$out/both-1.log" 2>&1 & sleep 0.7; install wrong2 >"$out/both-2.log" 2>&1; wait %1; one=$?; grep -q 'another window' "$out/both-2.log" && [ $one = 0 ]; ok $? "two at once: the second one says so, the first one goes on"
+install wrong2 >"$out/both-1.log" 2>&1 & a=$!; install wrong2 >"$out/both-2.log" 2>&1; two=$?; wait $a; one=$?
+{ [ $one = 0 ] && [ $two != 0 ] && grep -q 'another window' "$out/both-2.log"; } || { [ $two = 0 ] && [ $one != 0 ] && grep -q 'another window' "$out/both-1.log"; }; ok $? "two at once: one goes on, and the other says so"
 a="$(in_ wrong2 readlink /opt/loomos/current)"; install wrong2 >"$out/twice.log" 2>&1 && [ "$a" = "$(in_ wrong2 readlink /opt/loomos/current)" ]; ok $? "installing the same again changes nothing"
 in_ wrong2 rm -rf /opt/loomos
 in_ wrong2 sh -c 'mount -t tmpfs -o size=650m none /opt; (while ! ls -d /opt/loomos/.new* 2>/dev/null; do sleep 0.02; done; head -c 640M /dev/zero >/opt/other) >/dev/null 2>&1 &' ; ! install wrong2 >"$out/full-halfway.log" 2>&1; grep -q 'No space left' "$out/full-halfway.log" && grep -q 'Stopped while' "$out/full-halfway.log"; ok $? "the disk runs full halfway: it says where it stopped"
