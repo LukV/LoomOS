@@ -8,6 +8,7 @@
     "start": "electron . --windowed",
     "kiosk": "electron .",
     "test": "node --test test/*.test.js",
+    "test:checks": "node --test test/checks/check.test.js",
     "visitors": "node test/visitors/meet.js",
     "core": "node core/serve.js",
     "loom": "node terminal/loom.js"

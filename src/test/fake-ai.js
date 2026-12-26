@@ -43,7 +43,8 @@ class FakeAI {
     this.onSent({ to: 'nobody, this is a test', what: request.about, bytes: JSON.stringify(request.input).length });
     if (this.delay) await new Promise((ok, no) => { const t = setTimeout(ok, this.delay); request.signal?.addEventListener('abort', () => { clearTimeout(t); no(request.signal.reason); }); });
     if (request.schema?.properties.html && this.making) await new Promise((ok) => setTimeout(ok, this.making));
-    if (request.schema?.properties.html) return { items: [], calls: [], text: JSON.stringify(this.page ? this.page(request) : { name: 'Breathing', html: page(4 + this.pages++) }) };
+    if (request.schema?.properties.html) return { items: [], calls: [], text: JSON.stringify({ rhythm: [{ in: 4, hold: 0, out: 4, rest: 0 }], minutes: null, ...(this.page ? this.page(request) : { name: 'Breathing', html: page(4 + this.pages++) }) }) };
+    if (request.schema?.properties.faults) return { items: [], calls: [], text: JSON.stringify(this.verdict ? this.verdict(request) : { faults: [], better: null }) };
     const a = await this.answer(request, request.input.at(-1));
     if (a.calls) {
       const calls = a.calls.map(([name, args], i) => ({ id: `c${this.requests.length}-${i}`, name, args }));
